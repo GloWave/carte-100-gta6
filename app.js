@@ -39,14 +39,18 @@ let S = loadState() || defaultState();
 if (GTADB) S.mPerPx = 1;
 let done = new Set(S.grid.done), excluded = new Set(S.grid.excluded), lieuxDone = new Set(S.lieuxDone);
 let saveTimer;
+function snapshot() { S.grid.done = [...done]; S.grid.excluded = [...excluded]; S.lieuxDone = [...lieuxDone]; return S; }
+function writeLocal() {
+  try { localStorage.setItem(KEY, JSON.stringify(snapshot())); }
+  catch (e) { toast('Sauvegarde impossible : ' + e.message); }
+}
+// save() = modification faite sur cet appareil : enregistrée en local puis envoyée à la synchro
 function save() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    S.grid.done = [...done]; S.grid.excluded = [...excluded]; S.lieuxDone = [...lieuxDone];
-    try { localStorage.setItem(KEY, JSON.stringify(S)); }
-    catch (e) { toast('Sauvegarde impossible : ' + e.message); }
-  }, 250);
+  saveTimer = setTimeout(() => { S.updatedAt = Date.now(); writeLocal(); markDirty(); }, 250);
 }
+const newId = () => Date.now() * 1000 + Math.floor(Math.random() * 1000);
+const touch = z => { z.u = Date.now(); };
 
 /* ---------- IndexedDB pour l'image perso (trop lourde pour localStorage) ---------- */
 function idb() {
@@ -497,7 +501,7 @@ function openPopup(z, ll) {
   d.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { setStatus(z, b.dataset.v); map.closePopup(); });
   L.popup({ autoPan: false }).setLatLng(ll).setContent(d).openOn(map);
 }
-function setStatus(z, v) { z.status = v; save(); refreshAll(); }
+function setStatus(z, v) { z.status = v; touch(z); save(); refreshAll(); }
 
 function select(id, fly) {
   selected = id; restyle(); renderTree(); renderPanel();
@@ -508,13 +512,14 @@ function addZone(pts) {
   const type = $('#zoneType').value;
   const n = S.zones.filter(z => z.type === type).length + 1;
   const name = suggestName(type, pts.map(p => [p.lat, p.lng])) || TYPE_LABEL[type] + ' ' + n;
-  const z = { id: S.nextId++, name, type, status: 'todo', note: '', pts: pts.map(p => [Math.round(p.lat * 10) / 10, Math.round(p.lng * 10) / 10]) };
+  const z = { id: newId(), u: Date.now(), name, type, status: 'todo', note: '', pts: pts.map(p => [Math.round(p.lat * 10) / 10, Math.round(p.lng * 10) / 10]) };
   S.zones.push(z); save(); refreshAll(); select(z.id);
   setTimeout(() => { const i = $('#zName'); if (i) { i.focus(); i.select(); } }, 30);
 }
 function deleteZone(z) {
   if (!confirm('Supprimer « ' + z.name + ' » ?')) return;
   S.zones = S.zones.filter(o => o.id !== z.id); cacheClear(z.id);
+  (S.deletedZones = S.deletedZones || []).push(z.id);
   if (selected === z.id) selected = null;
   save(); refreshAll();
 }
@@ -620,9 +625,9 @@ function renderPanel() {
     '<div class="stat small muted"><span>Surface</span><span>' + fmtArea(geom(z).area) + '</span></div>' +
     '<div class="field"><label>Note</label><textarea id="zNote" placeholder="Ce qu\'il reste à faire, objets trouvés…">' + esc(z.note || '') + '</textarea></div>' +
     '<div class="row"><button id="zFly">Centrer</button>' + (s ? '<button id="zFill">Tout marquer fait</button>' : '') + '<button id="zDel" class="danger" style="margin:0">Supprimer</button></div>';
-  $('#zName').oninput = e => { z.name = e.target.value || 'Sans nom'; save(); restyle(); renderTree(); };
-  $('#zType').onchange = e => { z.type = e.target.value; save(); refreshAll(); };
-  $('#zNote').oninput = e => { z.note = e.target.value; save(); };
+  $('#zName').oninput = e => { z.name = e.target.value || 'Sans nom'; touch(z); save(); restyle(); renderTree(); };
+  $('#zType').onchange = e => { z.type = e.target.value; touch(z); save(); refreshAll(); };
+  $('#zNote').oninput = e => { z.note = e.target.value; touch(z); save(); };
   p.querySelectorAll('[data-v]').forEach(b => b.onclick = () => setStatus(z, b.dataset.v));
   $('#zFly').onclick = () => select(z.id, true);
   $('#zDel').onclick = () => deleteZone(z);
@@ -630,7 +635,7 @@ function renderPanel() {
   if (f) f.onclick = () => {
     if (!confirm('Marquer toutes les cases, bâtiments et lieux de « ' + z.name + ' » comme faits ?')) return;
     zoneCells(z).forEach(k => { if (!excluded.has(k)) done.add(k); });
-    S.zones.filter(b => b.type === 'batiment' && contains(z, b)).forEach(b => b.status = 'done');
+    S.zones.filter(b => b.type === 'batiment' && contains(z, b)).forEach(b => { b.status = 'done'; touch(b); });
     zoneLieux(z).forEach(l => lieuxDone.add(l.id));
     save(); redrawGrid(); renderLieux(); refreshAll();
   };
@@ -728,14 +733,151 @@ $('#import').onchange = async e => {
     if (s.version !== 2 || !s.grid || !Array.isArray(s.zones)) throw new Error('format inconnu');
     if ((s.source || 'gtadb') !== SOURCE) throw new Error('ce fichier est pour l\'autre source de carte');
     if (!confirm('Remplacer la progression actuelle par celle du fichier ?')) return;
-    localStorage.setItem(KEY, JSON.stringify(s)); location.reload();
+    s.updatedAt = Date.now(); localStorage.setItem(KEY, JSON.stringify(s));
+    if (SY) { SY.dirty = true; saveSync(); }
+    location.reload();
   } catch (err) { toast('Import impossible : ' + err.message); }
   e.target.value = '';
 };
 $('#resetAll').onclick = () => {
   if (!confirm('Effacer toutes les zones, les cases peintes et les lieux validés ? C\'est définitif (pense à exporter avant).')) return;
-  localStorage.removeItem(KEY); location.reload();
+  localStorage.removeItem(KEY); localStorage.removeItem(SYNC_KEY); location.reload();
 };
+
+
+/* ---------- synchronisation entre appareils (gist GitHub privé) ----------
+   Chaque appareil garde sa copie locale ; elle est fusionnée avec le gist :
+   cases, lieux validés et zones sont réunis (la modification la plus récente d'une zone gagne,
+   une zone supprimée reste supprimée). Une case effacée sur un appareil peut revenir si l'autre
+   l'avait encore cochée avant la synchro. */
+const SYNC_KEY = 'carte100:sync:' + SOURCE;
+const GIST_DESC = 'Carte 100 % GTA 6 · progression (synchronisée par l’app)';
+const GIST_FILE = 'carte100-' + SOURCE + '.json';
+let SY = null;
+try { SY = JSON.parse(localStorage.getItem(SYNC_KEY)); } catch (e) {}
+let syncBusy = null, syncTimer = null, syncMsg = '', syncErr = false, lastSyncAt = 0;
+const saveSync = () => { if (SY) localStorage.setItem(SYNC_KEY, JSON.stringify(SY)); else localStorage.removeItem(SYNC_KEY); };
+
+function markDirty() {
+  if (!SY) return;
+  SY.dirty = true; saveSync();
+  clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 3000);
+  setSyncState('Modifications en attente d’envoi…');
+}
+function setSyncState(msg, err) {
+  syncMsg = msg; syncErr = !!err;
+  const b = $('#syncBadge');
+  if (b) { b.textContent = SY ? (err ? '⚠︎ synchro' : '☁︎ ' + (SY.dirty ? 'en attente' : 'synchronisé')) : ''; b.classList.toggle('err', !!err); }
+  const st = $('#syncStatus'); if (st) { st.textContent = msg; st.classList.toggle('err', !!err); }
+}
+async function gh(path, opt = {}) {
+  const r = await fetch('https://api.github.com' + path, {
+    ...opt, cache: 'no-store',
+    headers: { Authorization: 'Bearer ' + SY.token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(opt.body ? { 'Content-Type': 'application/json' } : {}) }
+  });
+  if (r.status === 401) throw new Error('jeton refusé par GitHub (expiré ou mal copié)');
+  if (r.status === 403 || r.status === 404) throw new Error('le jeton n’a pas la permission « Gists : lecture et écriture »');
+  if (!r.ok) throw new Error('GitHub a répondu ' + r.status);
+  return r.json();
+}
+async function findGist() {
+  for (let page = 1; page <= 10; page++) {
+    const list = await gh('/gists?per_page=100&page=' + page);
+    const g = list.find(x => x.description === GIST_DESC);
+    if (g) return g.id;
+    if (list.length < 100) break;
+  }
+  const g = await gh('/gists', { method: 'POST', body: JSON.stringify({ description: GIST_DESC, public: false, files: { [GIST_FILE]: { content: JSON.stringify(snapshot()) } } }) });
+  SY.base = S.updatedAt || 0; SY.dirty = false;
+  return g.id;
+}
+async function readRemote() {
+  const g = await gh('/gists/' + SY.gistId);
+  const f = g.files[GIST_FILE];
+  if (!f) return null;
+  const txt = f.truncated ? await fetch(f.raw_url, { cache: 'no-store' }).then(r => r.text()) : f.content;
+  return JSON.parse(txt);
+}
+function mergeStates(loc, rem) {
+  if (loc.grid.cellPx !== rem.grid.cellPx) return (loc.updatedAt || 0) >= (rem.updatedAt || 0) ? loc : rem;
+  const out = JSON.parse(JSON.stringify((loc.updatedAt || 0) >= (rem.updatedAt || 0) ? loc : rem));
+  const uni = (a, b) => [...new Set([...(a || []), ...(b || [])])];
+  out.grid.done = uni(loc.grid.done, rem.grid.done);
+  out.grid.excluded = uni(loc.grid.excluded, rem.grid.excluded);
+  out.lieuxDone = uni(loc.lieuxDone, rem.lieuxDone);
+  out.deletedZones = uni(loc.deletedZones, rem.deletedZones);
+  const del = new Set(out.deletedZones), zs = new Map();
+  for (const z of [...(rem.zones || []), ...(loc.zones || [])]) {
+    if (del.has(z.id)) continue;
+    const o = zs.get(z.id);
+    if (!o || (z.u || 0) > (o.u || 0)) zs.set(z.id, z);
+  }
+  out.zones = [...zs.values()];
+  const ex = new Set(out.grid.excluded); out.grid.done = out.grid.done.filter(k => !ex.has(k));
+  out.updatedAt = Math.max(loc.updatedAt || 0, rem.updatedAt || 0, Date.now());
+  return out;
+}
+function applyState(n) {
+  S = n; if (GTADB) S.mPerPx = 1;
+  done = new Set(S.grid.done); excluded = new Set(S.grid.excluded); lieuxDone = new Set(S.lieuxDone || []);
+  if (selected != null && !zoneById(selected)) selected = null;
+  writeLocal(); computeGrid(); cacheClear();
+  if (GTADB) setStyle(S.style);
+  gridLayer.redraw(); renderLieux(); refreshAll();
+}
+function syncNow() {
+  if (!SY || !SY.token) return Promise.resolve();
+  if (syncBusy) return syncBusy;
+  if (stroke || rectDrag) { clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 1500); return Promise.resolve(); }
+  setSyncState('Synchronisation…');
+  syncBusy = (async () => {
+    try {
+      if (!SY.gistId) { SY.gistId = await findGist(); saveSync(); }
+      const rem = await readRemote();
+      const loc = snapshot();
+      let push = false;
+      if (!rem) push = true;
+      else if ((rem.updatedAt || 0) === SY.base) push = SY.dirty;           // rien de neuf à distance
+      else if (!SY.dirty) { applyState(rem); SY.base = rem.updatedAt || 0; }  // l'autre appareil a avancé
+      else { applyState(mergeStates(loc, rem)); push = true; toast('Progression fusionnée avec ton autre appareil.'); }
+      if (push) {
+        const body = snapshot(); body.updatedAt = body.updatedAt || Date.now();
+        await gh('/gists/' + SY.gistId, { method: 'PATCH', body: JSON.stringify({ files: { [GIST_FILE]: { content: JSON.stringify(body) } } }) });
+        SY.base = body.updatedAt;
+      }
+      SY.dirty = false; saveSync(); lastSyncAt = Date.now();
+      setSyncState('Synchronisé à ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '.');
+    } catch (e) {
+      console.warn(e); setSyncState('Synchro impossible : ' + e.message, true);
+    } finally { syncBusy = null; renderSyncPanel(); }
+  })();
+  return syncBusy;
+}
+function renderSyncPanel() {
+  const box = $('#syncBox'); if (!box) return;
+  if (!SY) {
+    box.innerHTML = '<p class="small">Pour retrouver ta progression sur le téléphone et l’ordi, elle est rangée dans un <b>gist privé</b> de ton compte GitHub.</p>' +
+      '<ol class="small steps"><li>Crée un jeton sur <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → jetons</a> : expiration au choix, permission de compte <b>Gists : lecture et écriture</b>, rien d’autre.</li>' +
+      '<li>Colle-le ci-dessous, sur chaque appareil.</li></ol>' +
+      '<div class="row"><input type="password" id="syncToken" placeholder="github_pat_…" autocomplete="off" spellcheck="false"><button id="syncConnect">Connecter</button></div>' +
+      '<p class="small" id="syncStatus"></p><p class="small muted">Le jeton reste dans ce navigateur. Il ne donne accès qu’à tes gists.</p>';
+    $('#syncConnect').onclick = async () => {
+      const t = $('#syncToken').value.trim(); if (!t) return;
+      SY = { token: t, gistId: null, base: null, dirty: true }; saveSync();
+      await syncNow();
+      if (syncErr) { const m = syncMsg; SY = null; saveSync(); renderSyncPanel(); setSyncState(m, true); }
+      else toast('Synchronisation activée sur cet appareil.');
+    };
+    setSyncState('');
+    return;
+  }
+  box.innerHTML = '<p class="small" id="syncStatus"></p><div class="row"><button id="syncGo">Synchroniser maintenant</button><button id="syncOff" class="ghost">Déconnecter cet appareil</button></div>';
+  $('#syncGo').onclick = () => syncNow();
+  $('#syncOff').onclick = () => { if (!confirm('Arrêter la synchro sur cet appareil ? La progression locale et le gist sont conservés.')) return; SY = null; saveSync(); renderSyncPanel(); };
+  setSyncState(syncMsg || 'Connecté.', syncErr);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && SY && Date.now() - lastSyncAt > 5000) syncNow(); });
+setInterval(() => { if (SY && document.visibilityState === 'visible') syncNow(); }, 60000);
 
 /* ---------- clavier ---------- */
 document.addEventListener('keydown', e => {
@@ -767,4 +909,4 @@ document.addEventListener('keyup', e => {
 
 /* ---------- démarrage ---------- */
 setMode('nav');
-(GTADB ? initGtadb() : initImage()).catch(err => { console.error(err); toast('Erreur de chargement : ' + err.message); });
+(GTADB ? initGtadb() : initImage()).then(() => { renderSyncPanel(); if (SY) syncNow(); }).catch(err => { console.error(err); toast('Erreur de chargement : ' + err.message); });
