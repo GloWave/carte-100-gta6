@@ -15,9 +15,9 @@ const LIEU_TYPES = { residential: 'Résidentiel', retail: 'Commerce', transporta
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 const HINTS = {
   nav: TOUCH ? 'Glisser pour se déplacer, pincer pour zoomer, toucher une zone ou un lieu pour le valider.' : 'Glisser pour se déplacer, molette pour zoomer, clic sur une zone ou un lieu pour le valider.',
-  paint: 'Cliquer-glisser pour marquer les cases faites (recliquer une case faite pour effacer). ' + (TOUCH ? 'Deux doigts = déplacer et zoomer.' : 'Espace maintenu = déplacer.'),
-  exclude: 'Cliquer-glisser pour exclure (ou réinclure) des cases : elles ne comptent plus dans le %. ' + (TOUCH ? 'Deux doigts = déplacer et zoomer.' : 'Espace maintenu = déplacer.'),
-  rect: 'Cliquer-glisser pour tracer une zone rectangulaire. Le type est choisi dans la liste en haut.',
+  paint: (TOUCH ? 'Glisser le doigt' : 'Cliquer-glisser') + ' pour marquer les cases faites (repasser sur une case faite pour l’effacer). ' + (TOUCH ? 'Deux doigts = déplacer et zoomer.' : 'Espace maintenu = déplacer.'),
+  exclude: (TOUCH ? 'Glisser le doigt' : 'Cliquer-glisser') + ' pour exclure (ou réinclure) des cases : elles ne comptent plus dans le %. ' + (TOUCH ? 'Deux doigts = déplacer et zoomer.' : 'Espace maintenu = déplacer.'),
+  rect: (TOUCH ? 'Glisser le doigt' : 'Cliquer-glisser') + ' pour tracer une zone rectangulaire. Le type se choisit dans la liste en haut.',
   draw: 'Cliquer pour poser les points, double-clic ou Entrée pour fermer, Retour arrière = annuler un point, Échap = abandonner.',
   measure: 'Cliquer deux points pour mesurer la distance.' + (GTADB ? '' : ' Avec une distance connue en jeu, on étalonne l\'échelle.')
 };
@@ -269,7 +269,7 @@ const el = map.getContainer();
 function setMode(m) {
   if (mode === 'draw' && m !== 'draw') cancelDraw();
   if (mode === 'measure' && m !== 'measure') clearMeasure();
-  mode = m;
+  mode = m; document.body.dataset.mode = m;
   document.querySelectorAll('#toolbar [data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
   (m === 'paint' || m === 'exclude' || m === 'rect') ? map.dragging.disable() : map.dragging.enable();
   el.classList.toggle('crosshair', m !== 'nav');
@@ -497,8 +497,10 @@ const statLines = s => '<div class="stat"><span>Exploration</span><span>' + fr(s
 function openPopup(z, ll) {
   const d = document.createElement('div'), s = stats(z);
   d.innerHTML = '<b>' + esc(z.name) + '</b><div class="small muted">' + TYPE_LABEL[z.type] + ' · ' + fmtArea(geom(z).area) + '</div>' +
-    (s ? '<div class="small" style="margin-top:6px">' + statLines(s) + '<b>' + s.pct + ' %</b></div>' : statusBtns(z));
+    (s ? '<div class="small" style="margin-top:6px">' + statLines(s) + '<b>' + s.pct + ' %</b></div>' : statusBtns(z)) +
+    '<button class="edit-btn" style="width:100%;margin-top:6px">Modifier…</button>';
   d.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { setStatus(z, b.dataset.v); map.closePopup(); });
+  d.querySelector('.edit-btn').onclick = () => { map.closePopup(); select(z.id); openSheet(); };
   L.popup({ autoPan: false }).setLatLng(ll).setContent(d).openOn(map);
 }
 function setStatus(z, v) { z.status = v; touch(z); save(); refreshAll(); }
@@ -514,6 +516,7 @@ function addZone(pts) {
   const name = suggestName(type, pts.map(p => [p.lat, p.lng])) || TYPE_LABEL[type] + ' ' + n;
   const z = { id: newId(), u: Date.now(), name, type, status: 'todo', note: '', pts: pts.map(p => [Math.round(p.lat * 10) / 10, Math.round(p.lng * 10) / 10]) };
   S.zones.push(z); save(); refreshAll(); select(z.id);
+  if (isMobile()) openSheet();
   setTimeout(() => { const i = $('#zName'); if (i) { i.focus(); i.select(); } }, 30);
 }
 function deleteZone(z) {
@@ -580,6 +583,7 @@ function measureClick(ll) {
 }
 
 map.on('click', e => {
+  if (sheetOpen()) { closeSheet(); return; }
   if (mode === 'draw') drawClick(e.latlng);
   else if (mode === 'measure') measureClick(e.latlng);
   else if (mode === 'nav' && selected != null) select(null);
@@ -592,6 +596,7 @@ function renderProgress() {
   const bats = S.zones.filter(z => z.type === 'batiment'), bd = bats.filter(z => z.status === 'done').length;
   const li = LIEUX.filter(lieuVisible), ld = li.filter(l => lieuxDone.has(l.id)).length;
   const all = pct(cd + bd + ld, total + bats.length + li.length);
+  $('#pillPct').textContent = all + ' %'; $('#pillBar').style.width = all + '%';
   $('#progress').innerHTML =
     '<div class="row"><span class="big">' + all + ' %</span><span class="small muted">complétion globale</span></div>' +
     '<div class="bar"><i style="width:' + all + '%"></i></div>' +
@@ -669,8 +674,9 @@ $('#tree').addEventListener('click', e => {
   const lchk = e.target.closest('[data-lchk]');
   if (lchk) { setLieu(LIEUX.find(l => l.id === lchk.dataset.lchk), lchk.checked); return; }
   const ln = e.target.closest('[data-lieu]');
+  if (ln && isMobile()) closeSheet();
   if (ln) { const l = LIEUX.find(x => x.id === ln.dataset.lieu); setMode('nav'); map.flyTo([l.y, l.x], 1, { duration: .5 }); map.once('moveend', () => openLieu(l)); return; }
-  const n = e.target.closest('.node'); if (n) select(+n.dataset.id, true);
+  const n = e.target.closest('.node'); if (n) { if (isMobile()) closeSheet(); select(+n.dataset.id, true); }
 });
 $('#filter').oninput = renderTree;
 $('#hideDone').onchange = () => { renderZones(); renderTree(); };
@@ -768,6 +774,7 @@ function setSyncState(msg, err) {
   syncMsg = msg; syncErr = !!err;
   const b = $('#syncBadge');
   if (b) { b.textContent = SY ? (err ? '⚠︎ synchro' : '☁︎ ' + (SY.dirty ? 'en attente' : 'synchronisé')) : ''; b.classList.toggle('err', !!err); }
+  const ps = $('#pillSync'); if (ps) { ps.textContent = SY ? (err ? '⚠︎' : SY.dirty ? '…' : '☁︎') : ''; ps.classList.toggle('err', !!err); }
   const st = $('#syncStatus'); if (st) { st.textContent = msg; st.classList.toggle('err', !!err); }
 }
 async function gh(path, opt = {}) {
@@ -879,6 +886,22 @@ function renderSyncPanel() {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && SY && Date.now() - lastSyncAt > 5000) syncNow(); });
 setInterval(() => { if (SY && document.visibilityState === 'visible') syncNow(); }, 60000);
 
+/* ---------- tiroir mobile ---------- */
+const isMobile = () => matchMedia('(max-width: 800px)').matches;
+const side = $('#side');
+const sheetOpen = () => isMobile() && side.classList.contains('open');
+function openSheet() { side.classList.add('open'); document.body.classList.add('sheet-open'); }
+function closeSheet() { side.classList.remove('open'); document.body.classList.remove('sheet-open'); side.style.transform = ''; }
+$('#pill').onclick = openSheet;
+$('#sheetClose').onclick = closeSheet;
+{ // glisser la poignée vers le bas pour fermer
+  const h = $('#handle'); let y0 = null, dy = 0;
+  h.addEventListener('pointerdown', e => { y0 = e.clientY; dy = 0; side.classList.add('dragging'); h.setPointerCapture(e.pointerId); });
+  h.addEventListener('pointermove', e => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); side.style.transform = 'translateY(' + dy + 'px)'; });
+  const end = () => { if (y0 == null) return; y0 = null; side.classList.remove('dragging'); side.style.transform = ''; if (dy > 70) closeSheet(); };
+  h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+}
+
 /* ---------- clavier ---------- */
 document.addEventListener('keydown', e => {
   if (e.target.matches('input, textarea, select')) { if (e.key === 'Escape') e.target.blur(); return; }
@@ -895,6 +918,7 @@ document.addEventListener('keydown', e => {
   const m = { n: 'nav', p: 'paint', x: 'exclude', r: 'rect', z: 'draw', m: 'measure' }[k];
   if (m && !e.metaKey && !e.ctrlKey) { setMode(m); return; }
   if (k === 'b') { const s = $('#brush'); s.selectedIndex = (s.selectedIndex + 1) % s.options.length; toast('Pinceau : ' + s.options[s.selectedIndex].text); return; }
+  if (e.key === 'Escape' && sheetOpen()) { closeSheet(); return; }
   if (e.key === 'Escape') { if (mode !== 'nav') setMode('nav'); else select(null); return; }
   const z = zoneById(selected);
   if (z && k === 'f' && z.type === 'batiment') setStatus(z, z.status === 'done' ? 'todo' : 'done');

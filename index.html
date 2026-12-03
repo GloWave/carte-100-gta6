@@ -2,7 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Carte 100 % · suivi de complétion</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="style.css">
@@ -12,20 +15,20 @@
   <div id="mapwrap">
     <div id="map"></div>
     <div id="toolbar">
-      <button data-mode="nav" title="Naviguer et sélectionner (N)">✋ Naviguer</button>
-      <button data-mode="paint" title="Peindre les cases faites (P)">🖌 Peindre</button>
-      <button data-mode="exclude" title="Exclure eau / hors carte (X)">⛔ Exclure</button>
+      <button data-mode="nav" title="Naviguer et sélectionner (N)"><span class="ic">✋</span><span class="lbl"> Naviguer</span></button>
+      <button data-mode="paint" title="Peindre les cases faites (P)"><span class="ic">🖌</span><span class="lbl"> Peindre</span></button>
+      <button data-mode="exclude" title="Exclure eau / hors carte (X)"><span class="ic">⛔</span><span class="lbl"> Exclure</span></button>
       <span class="sep"></span>
-      <button data-mode="rect" title="Zone rectangulaire (R)">▭ Rectangle</button>
-      <button data-mode="draw" title="Zone polygone (Z)">⬠ Polygone</button>
-      <select id="zoneType" title="Type de la prochaine zone">
+      <button data-mode="rect" title="Zone rectangulaire (R)"><span class="ic">▭</span><span class="lbl"> Rectangle</span></button>
+      <button data-mode="draw" title="Zone polygone (Z)"><span class="ic">⬠</span><span class="lbl"> Polygone</span></button>
+      <select id="zoneType" class="ctx-zone" title="Type de la prochaine zone">
         <option value="batiment">Bâtiment</option>
         <option value="quartier">Quartier</option>
         <option value="ville">Ville</option>
       </select>
       <span class="sep"></span>
-      <button data-mode="measure" title="Mesurer / étalonner (M)">📏 Mesurer</button>
-      <label class="brush" title="Taille du pinceau (B)">Pinceau
+      <button data-mode="measure" title="Mesurer / étalonner (M)"><span class="ic">📏</span><span class="lbl"> Mesurer</span></button>
+      <label class="brush ctx-brush" title="Taille du pinceau (B)"><span class="lbl">Pinceau</span>
         <select id="brush">
           <option value="0">1 case</option>
           <option value="1">3×3</option>
@@ -36,11 +39,18 @@
     </div>
     <div id="hint"></div>
     <div id="coords"></div>
+    <button id="pill" aria-label="Afficher la progression et les réglages">
+      <span id="pillPct">0 %</span>
+      <span class="pill-bar"><i id="pillBar"></i></span>
+      <span id="pillSync"></span>
+      <span class="pill-up">▲</span>
+    </button>
   </div>
 
   <aside id="side">
+    <div id="handle" aria-hidden="true"><span></span></div>
     <header>
-      <h1>Carte 100 %</h1>
+      <div class="row"><h1>Carte 100 %</h1><button id="sheetClose" class="ghost" aria-label="Fermer">✕</button></div>
       <p class="sub" id="mapName"></p>
       <p class="sub"><span id="syncBadge" class="badge"></span></p>
     </header>
