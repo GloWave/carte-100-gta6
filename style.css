@@ -162,6 +162,26 @@ button.primary{display:block;width:100%;margin:10px 0 4px;background:var(--accen
 .vmark.ko{background:#f5a524;color:#111}
 @media (max-width:800px){.cnt button{width:40px;height:40px}}
 @media (max-width:800px){
-  body.searching #side header,body.searching #progress,body.searching #zonesSec{display:none}
+  body.searching #side header,body.searching #progress,body.searching #zonesSec,body.searching #checkSec{display:none}
   body.searching #panel{border-top:0}
 }
+
+/* ---------- checklist ---------- */
+#checkSec:empty{display:none}
+.ck-head{display:flex;justify-content:space-between;gap:8px;cursor:pointer;font-weight:600;padding:2px 0}
+#ckMain>summary{list-style:none}
+#ckMain>summary::-webkit-details-marker{display:none}
+#ckMain>summary::before{content:'▸ ';color:var(--muted)}
+#ckMain[open]>summary::before{content:'▾ '}
+.ck{padding:8px 0;border-top:1px solid var(--line)}
+.ck:first-of-type{border-top:0}
+.ck-t{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.ck-n{flex:1;min-width:0}
+.ck-v{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ck.done .ck-n{color:#5fe0a0}
+.ck-bar{height:5px;margin:5px 0}
+.ck-c{display:flex;align-items:center;gap:6px}
+.ck-c button{width:34px;height:34px;padding:0;font-size:18px}
+.ck-c input[type=number]{width:110px}
+.ck-req{background:none;border:0;padding:0;color:#9ecbff;text-decoration:underline dotted;font:inherit;cursor:pointer}
+@media (max-width:800px){.ck-c button{width:40px;height:40px}}

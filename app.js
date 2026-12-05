@@ -167,6 +167,7 @@ async function initGtadb() {
   $('#mapName').textContent = 'GTA 6 · ' + fmtDist(W) + ' × ' + fmtDist(H) + ' · échelle 1/1 (mètres du jeu)';
   buildLieux();
   collectInit();
+  checklistInit();
   gridLayer.redraw(); refreshAll();
 }
 function loadWater() {
@@ -612,6 +613,7 @@ function renderProgress() {
     (LIEUX.length ? '<div class="stat"><span>Lieux gtadb</span><span>' + fr(ld) + ' / ' + fr(li.length) + ' · ' + pct(ld, li.length) + ' %</span></div>' : '') +
     (co.total ? '<div class="stat"><span>Objets du 100 %</span><span>' + fr(co.found) + ' / ' + fr(co.total) + ' · ' + pct(co.found, co.total) + ' %</span></div>' +
       '<div class="stat small muted"><span>Secteurs fouillés</span><span>' + co.searched + ' · dont ' + co.complete + ' terminés ✅</span></div>' : '');
+  renderChecklist();
 }
 
 function renderPanel() {
@@ -838,6 +840,9 @@ function mergeStates(loc, rem) {
   for (const [k, v] of Object.entries(loc.searched || {})) if (!out.searched[k] || v > out.searched[k]) out.searched[k] = v;
   out.extras = JSON.parse(JSON.stringify(rem.extras || {}));
   for (const [sid, o] of Object.entries(loc.extras || {})) for (const [k, n] of Object.entries(o)) { out.extras[sid] = out.extras[sid] || {}; out.extras[sid][k] = Math.max(n, out.extras[sid][k] || 0); }
+  out.check = { ...(rem.check || {}) };
+  for (const [k, v] of Object.entries(loc.check || {})) out.check[k] = Math.max(v, out.check[k] || 0);
+  out.checkTarget = { ...(rem.checkTarget || {}), ...(loc.checkTarget || {}) };
   out.updatedAt = Math.max(loc.updatedAt || 0, rem.updatedAt || 0, Date.now());
   return out;
 }

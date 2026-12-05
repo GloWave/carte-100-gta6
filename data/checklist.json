@@ -1,0 +1,54 @@
+{
+  "note": "Objectifs du 100 % de GTA 6 d'après les guides publiés après la sortie (game-checklists.com, gta6.university, gta6100percent.com), décembre 2026. Les sources divergent sur quelques totaux : chaque objectif est modifiable dans l'app, le menu Progression du jeu fait foi.",
+  "groups": [
+    { "key": "story", "name": "Histoire" },
+    { "key": "crime", "name": "Braquages et crime" },
+    { "key": "money", "name": "Recel" },
+    { "key": "collect", "name": "Objets à collectionner" },
+    { "key": "activ", "name": "Activités" },
+    { "key": "leisure", "name": "Loisirs" },
+    { "key": "coll", "name": "Collections" }
+  ],
+  "items": [
+    { "id": "story", "g": "story", "name": "Terminer l'histoire principale", "unit": "bool" },
+    { "id": "side", "g": "story", "name": "Missions secondaires et tâches optionnelles", "req": 100, "note": "Les guides en listent 99 : vérifie le total dans le jeu." },
+
+    { "id": "gang", "g": "crime", "name": "Opérations de gang", "req": 39, "total": 39, "kinds": ["gang"] },
+    { "id": "bank", "g": "crime", "name": "Braquages de banque (14 banques et 8 coffres)", "req": 22, "total": 22, "kinds": ["bank"] },
+    { "id": "payday", "g": "crime", "name": "Prêts sur salaire", "req": 7, "total": 7, "kinds": ["payday"] },
+    { "id": "smash", "g": "crime", "name": "Smash ’n’ Grab", "req": 34, "total": 35, "kinds": ["smash"] },
+    { "id": "stickup", "g": "crime", "name": "Braquages de magasins (stick-ups)", "req": 50, "total": 91, "kinds": ["store"], "note": "Total disponible incertain selon les guides (91 à 107)." },
+
+    { "id": "fence_narco", "g": "money", "name": "Drogue recelée", "req": 100000, "unit": "money" },
+    { "id": "fence_jewel", "g": "money", "name": "Bijoux recelés", "req": 100000, "unit": "money" },
+    { "id": "fence_bills", "g": "money", "name": "Billets marqués recelés", "req": 250000, "unit": "money", "note": "Un guide indique 100 000 $ : vérifie dans le jeu." },
+    { "id": "fence_veh", "g": "money", "name": "Véhicules recelés", "req": 200000, "unit": "money" },
+
+    { "id": "waink", "g": "collect", "name": "Scans WAiNK", "req": 100, "total": 108, "kinds": ["waink"] },
+    { "id": "flamingo", "g": "collect", "name": "Cocaine Flamingos", "req": 100, "total": 125, "kinds": ["flamingo"] },
+    { "id": "underwater", "g": "collect", "name": "Découvertes sous-marines", "req": 33, "total": 33, "kinds": ["underwater"] },
+    { "id": "kenton", "g": "collect", "name": "Sets de trésor Kenton", "req": 5, "total": 7, "kinds": ["kenton"] },
+    { "id": "magazine", "g": "collect", "name": "Magazines, livres et comics", "req": 30, "total": 34, "kinds": ["magazine"] },
+    { "id": "meditation", "g": "collect", "name": "Méditations (Jason et Lucia)", "req": 15, "total": 18, "kinds": ["meditation"] },
+    { "id": "playlist", "g": "collect", "name": "Playlists uniques", "req": 2, "total": 2, "kinds": ["playlist"] },
+    { "id": "styles", "g": "collect", "name": "Styles découverts", "req": 70, "total": 79 },
+    { "id": "cardsets", "g": "collect", "name": "Séries de cartes complètes", "req": 15, "total": 18, "note": "Une série compte quand toutes ses cartes sont trouvées." },
+
+    { "id": "stunts", "g": "activ", "name": "Cascades (sauts, ponts, knife flights, BASE jumps)", "req": 300, "total": 397, "kinds": ["stunt", "bridge", "knife", "basejump"] },
+    { "id": "challenges", "g": "activ", "name": "Défis", "req": 70, "total": 80 },
+    { "id": "range", "g": "activ", "name": "Médailles d'or au stand de tir", "req": 42, "total": 42 },
+    { "id": "drone", "g": "activ", "name": "Contre-la-montre en drone", "req": 42, "total": 42, "kinds": ["drone"] },
+    { "id": "races", "g": "activ", "name": "Courses uniques gagnées", "req": 30, "total": 40, "kinds": ["race"] },
+    { "id": "racechal", "g": "activ", "name": "Médailles d'or en défi de course", "req": 10, "total": 13 },
+    { "id": "bret", "g": "activ", "name": "Cibles de Bret (chasse)", "req": 15, "total": 15, "kinds": ["bret"] },
+
+    { "id": "hoops", "g": "leisure", "name": "Paniers de basket", "req": 90, "total": 100, "kinds": ["hoop"] },
+    { "id": "pool", "g": "leisure", "name": "Adversaires au billard", "req": 5, "total": 7 },
+    { "id": "videogames", "g": "leisure", "name": "Jeux vidéo", "req": 4, "total": 4 },
+    { "id": "minigolf", "g": "leisure", "name": "Parcours de mini-golf", "req": 2, "total": 3 },
+
+    { "id": "weapons", "g": "coll", "name": "Armes standard obtenues", "req": 50, "total": 66 },
+    { "id": "vehicles", "g": "coll", "name": "Modèles de véhicules scannés", "req": 200, "total": 277 },
+    { "id": "animals", "g": "coll", "name": "Espèces animales étudiées", "req": 100, "total": 255 }
+  ]
+}
