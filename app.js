@@ -19,7 +19,7 @@ const HINTS = {
   exclude: (TOUCH ? 'Glisser le doigt' : 'Cliquer-glisser') + ' pour exclure (ou réinclure) des cases : elles ne comptent plus dans le %. ' + (TOUCH ? 'Deux doigts = déplacer et zoomer.' : 'Espace maintenu = déplacer.'),
   rect: (TOUCH ? 'Glisser le doigt' : 'Cliquer-glisser') + ' pour tracer une zone rectangulaire. Le type se choisit dans la liste en haut.',
   draw: 'Cliquer pour poser les points, double-clic ou Entrée pour fermer, Retour arrière = annuler un point, Échap = abandonner.',
-  search: (TOUCH ? 'Touche' : 'Clique') + ' l’endroit que tu viens de fouiller (îlot de 250 m ou zone tracée), puis indique ce que tu y as trouvé.',
+  search: 'Choisis une catégorie où il te manque des objets : la carte entoure des zones de recherche.',
   measure: 'Cliquer deux points pour mesurer la distance.' + (GTADB ? '' : ' Avec une distance connue en jeu, on étalonne l\'échelle.')
 };
 
@@ -30,7 +30,7 @@ function defaultState() {
     grid: { cellPx: GTADB ? 100 : 64, done: [], excluded: [], waterApplied: false },
     zones: [], nextId: 1, showGrid: true, showLieux: true,
     lieuxDone: [], hiddenTypes: ['demolished', 'construction'],
-    found: {}, searched: {}, extras: {}, hints: {}, countedKinds: null
+    found: {}
   };
 }
 function loadState() {
@@ -403,19 +403,21 @@ function renderLieux() {
   for (const l of LIEUX) {
     if (!lieuVisible(l)) continue;
     const m = L.circleMarker([l.y, l.x], { renderer: lieuxRenderer, ...lieuStyle(l) });
-    m.on('click', e => { if (mode !== 'nav') return; L.DomEvent.stop(e); openLieu(l); });
+    m.on('click', e => { if (mode !== 'nav') return; L.DomEvent.stop(e); openLieu(l, true); });
     m.bindTooltip(esc(l.n.split(',')[0]), { direction: 'top', offset: [0, -4] });
     lieuMarkers.set(l.id, m); lieuxGroup.addLayer(m);
   }
-  lieuxGroup.addTo(map);
+  if (mode !== 'search') lieuxGroup.addTo(map);
 }
-function openLieu(l) {
+function openLieu(l, quick) {
+  if (quick && !lieuxDone.has(l.id)) setLieu(l, true); else quick = false;
   const d = document.createElement('div'), isD = lieuxDone.has(l.id);
   const parts = l.n.split(',').map(s => s.trim());
   d.innerHTML = '<img class="lieu-photo" loading="lazy" alt="" src="https://raw.githubusercontent.com/rolux/gtadb.org/main/map/photos/6/' + encodeURIComponent(l.id) + ',ig.jpg">' +
     '<b>' + esc(parts[0]) + '</b><div class="small muted">' + esc(parts.slice(1).join(', ')) + '</div>' +
     '<div class="small muted">' + l.t.map(t => LIEU_TYPES[t] || t).join(' · ') + ' · ' + l.id + ' · x ' + Math.round(l.x) + ', y ' + Math.round(l.y) + '</div>' +
-    '<div class="status-btns"><button data-v="todo" class="' + (isD ? '' : 'on') + '">À faire</button><button data-v="done" class="' + (isD ? 'on' : '') + '">Fait</button></div>';
+    (quick ? '<div class="done-msg">✅ Marqué fait</div>' : '') +
+    '<div class="status-btns"><button data-v="todo" class="' + (isD ? '' : 'on') + '">' + (quick ? 'Annuler' : 'À faire') + '</button><button data-v="done" class="' + (isD ? 'on' : '') + '">Fait</button></div>';
   d.querySelector('img').onerror = e => e.target.remove();
   d.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { setLieu(l, b.dataset.v === 'done'); map.closePopup(); });
   L.popup({ autoPan: true, maxWidth: 260 }).setLatLng([l.y, l.x]).setContent(d).openOn(map);
@@ -500,13 +502,14 @@ const statLines = s => '<div class="stat"><span>Exploration</span><span>' + fr(s
   (LIEUX.length ? '<div class="stat"><span>Lieux</span><span>' + s.ld + ' / ' + s.lieux + '</span></div>' : '');
 
 function openPopup(z, ll) {
+  let quick = false;
+  if (z.type === 'batiment' && z.status !== 'done') { z.status = 'done'; touch(z); save(); refreshAll(); quick = true; }
   const d = document.createElement('div'), s = stats(z);
   d.innerHTML = '<b>' + esc(z.name) + '</b><div class="small muted">' + TYPE_LABEL[z.type] + ' · ' + fmtArea(geom(z).area) + '</div>' +
-    (s ? '<div class="small" style="margin-top:6px">' + statLines(s) + '<b>' + s.pct + ' %</b></div>' : statusBtns(z)) +
-    '<div class="row" style="margin-top:6px;flex-wrap:nowrap"><button class="search-btn" style="flex:1">🔍 Fouille</button><button class="edit-btn" style="flex:1">Modifier…</button></div>';
+    (s ? '<div class="small" style="margin-top:6px">' + statLines(s) + '<b>' + s.pct + ' %</b></div>' : (quick ? '<div class="done-msg">✅ Marqué fait</div>' : '') + statusBtns(z)) +
+    '<div class="row" style="margin-top:6px;flex-wrap:nowrap"><button class="edit-btn" style="flex:1">Modifier…</button></div>';
   d.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { setStatus(z, b.dataset.v); map.closePopup(); });
   d.querySelector('.edit-btn').onclick = () => { map.closePopup(); select(z.id); openSheet(); };
-  d.querySelector('.search-btn').onclick = () => { map.closePopup(); openSearch('z:' + z.id); };
   L.popup({ autoPan: false }).setLatLng(ll).setContent(d).openOn(map);
 }
 function setStatus(z, v) { z.status = v; touch(z); save(); refreshAll(); }
@@ -592,7 +595,6 @@ map.on('click', e => {
   if (sheetOpen()) { closeSheet(); return; }
   if (mode === 'draw') drawClick(e.latlng);
   else if (mode === 'measure') measureClick(e.latlng);
-  else if (mode === 'search') searchTap(e.latlng);
   else if (mode === 'nav' && selected != null) select(null);
 });
 
@@ -602,17 +604,14 @@ function renderProgress() {
   const cd = done.size;
   const bats = S.zones.filter(z => z.type === 'batiment'), bd = bats.filter(z => z.status === 'done').length;
   const li = LIEUX.filter(lieuVisible), ld = li.filter(l => lieuxDone.has(l.id)).length;
-  const co = collectStats();
-  const all = pct(cd + bd + ld + co.found, total + bats.length + li.length + co.total);
+  const all = pct(cd + bd + ld, total + bats.length + li.length);
   $('#pillPct').textContent = all + ' %'; $('#pillBar').style.width = all + '%';
   $('#progress').innerHTML =
     '<div class="row"><span class="big">' + all + ' %</span><span class="small muted">complétion globale</span></div>' +
     '<div class="bar"><i style="width:' + all + '%"></i></div>' +
     '<div class="stat"><span>Exploration</span><span>' + fr(cd) + ' / ' + fr(total) + ' cases · ' + pct(cd, total) + ' %</span></div>' +
     '<div class="stat"><span>Bâtiments tracés</span><span>' + bd + ' / ' + bats.length + '</span></div>' +
-    (LIEUX.length ? '<div class="stat"><span>Lieux gtadb</span><span>' + fr(ld) + ' / ' + fr(li.length) + ' · ' + pct(ld, li.length) + ' %</span></div>' : '') +
-    (co.total ? '<div class="stat"><span>Objets du 100 %</span><span>' + fr(co.found) + ' / ' + fr(co.total) + ' · ' + pct(co.found, co.total) + ' %</span></div>' +
-      '<div class="stat small muted"><span>Secteurs fouillés</span><span>' + co.searched + ' · dont ' + co.complete + ' terminés ✅</span></div>' : '');
+    (LIEUX.length ? '<div class="stat"><span>Lieux gtadb</span><span>' + fr(ld) + ' / ' + fr(li.length) + ' · ' + pct(ld, li.length) + ' %</span></div>' : '');
   renderChecklist();
 }
 
@@ -833,13 +832,9 @@ function mergeStates(loc, rem) {
   }
   out.zones = [...zs.values()];
   const ex = new Set(out.grid.excluded); out.grid.done = out.grid.done.filter(k => !ex.has(k));
-  out.found = { ...(rem.found || {}), ...(loc.found || {}) };
-  out.hints = { ...(rem.hints || {}) };
-  for (const [k, v] of Object.entries(loc.hints || {})) out.hints[k] = Math.max(v, out.hints[k] || 0);
-  out.searched = { ...(rem.searched || {}) };
-  for (const [k, v] of Object.entries(loc.searched || {})) if (!out.searched[k] || v > out.searched[k]) out.searched[k] = v;
-  out.extras = JSON.parse(JSON.stringify(rem.extras || {}));
-  for (const [sid, o] of Object.entries(loc.extras || {})) for (const [k, n] of Object.entries(o)) { out.extras[sid] = out.extras[sid] || {}; out.extras[sid][k] = Math.max(n, out.extras[sid][k] || 0); }
+  out.found = { ...(rem.found || {}) }; // valeur > 0 = trouvé, < 0 = remis ; la date la plus récente gagne
+  for (const [k, v] of Object.entries(loc.found || {})) if (Math.abs(v) >= Math.abs(out.found[k] || 0)) out.found[k] = v;
+  delete out.hints; delete out.searched; delete out.extras; delete out.countedKinds; // restes de l'ancienne fouille par îlot
   out.check = { ...(rem.check || {}) };
   for (const [k, v] of Object.entries(loc.check || {})) out.check[k] = Math.max(v, out.check[k] || 0);
   out.checkTarget = { ...(rem.checkTarget || {}), ...(loc.checkTarget || {}) };

@@ -141,30 +141,13 @@ textarea{min-height:60px;resize:vertical}
 }
 @media (max-width:800px) and (prefers-reduced-motion:reduce){#side{transition:none}}
 
-/* ---------- fouille ---------- */
+/* ---------- où chercher ---------- */
 .verdict{margin:8px 0;padding:10px 12px;border-radius:10px;font-weight:600}
 .verdict.ok{background:rgba(48,164,108,.18);color:#5fe0a0;border:1px solid rgba(48,164,108,.5)}
 .verdict.ko{background:rgba(245,165,36,.14);color:#ffc35c;border:1px solid rgba(245,165,36,.45)}
 .cgroup{margin:4px 0;border:1px solid var(--line);border-radius:8px;padding:2px 8px}
 .cgroup summary{cursor:pointer;padding:6px 0;font-weight:600;font-size:13px}
-.cnt{display:flex;align-items:center;gap:6px;padding:3px 0;font-size:13px}
-.cnt .cl{flex:1;min-width:0}
-.cnt.has .cl{color:#fff;font-weight:600}
-.cnt button{width:34px;height:34px;padding:0;font-size:18px;line-height:1;border-radius:8px}
-.cnt button:disabled{opacity:.35}
-.cnt b{min-width:22px;text-align:center;font-variant-numeric:tabular-nums}
 button.primary{display:block;width:100%;margin:10px 0 4px;background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;padding:9px}
-.hintbtns{display:flex;flex-wrap:wrap;gap:6px}
-.hintbtns button{flex:1 1 30%;font-size:12px}
-.hintlist{margin:6px 0;padding-left:18px}
-.vmark{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 13px system-ui;color:#fff;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
-.vmark.ok{background:#30a46c}
-.vmark.ko{background:#f5a524;color:#111}
-@media (max-width:800px){.cnt button{width:40px;height:40px}}
-@media (max-width:800px){
-  body.searching #side header,body.searching #progress,body.searching #zonesSec,body.searching #checkSec{display:none}
-  body.searching #panel{border-top:0}
-}
 
 /* ---------- checklist ---------- */
 #checkSec:empty{display:none}
@@ -185,3 +168,8 @@ button.primary{display:block;width:100%;margin:10px 0 4px;background:var(--accen
 .ck-c input[type=number]{width:110px}
 .ck-req{background:none;border:0;padding:0;color:#9ecbff;text-decoration:underline dotted;font:inherit;cursor:pointer}
 @media (max-width:800px){.ck-c button{width:40px;height:40px}}
+.done-msg{margin:6px 0 2px;color:#5fe0a0;font-weight:600;font-size:13px}
+.flist{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.flist .fzone{font-size:12px;padding:6px 10px}
+.fnames{max-height:260px;overflow:auto;display:flex;flex-direction:column;gap:2px;margin:6px 0}
+.ck-find{margin-top:6px;font-size:12px;padding:6px 10px}

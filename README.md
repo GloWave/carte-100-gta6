@@ -2,9 +2,11 @@
 
 Suivi de complétion sur la carte de GTA 6 à l'échelle 1/1 (mètres du jeu) : grille d'exploration à peindre, villes, quartiers et bâtiments à tracer, lieux à valider. La progression est enregistrée dans le navigateur (export / import en JSON dans Réglages).
 
-Mode 🔍 Fouille : les objets du 100 % (collectibles, véhicules remarquables, activités…) sont chargés mais cachés. Tu indiques ce que tu as trouvé dans un îlot de 250 m ou une zone tracée, la carte répond ✅ ou « il manque N objets », avec des indices progressifs (types, zone approximative, position exacte).
+Validation simple : un toucher sur un lieu (point rose) ou un bâtiment tracé le passe en vert, « Annuler » dans la bulle le remet à faire.
 
-Checklist du 100 % : tous les objectifs du jeu (histoire, braquages, recel, objets à collectionner, activités, loisirs, collections) avec des compteurs à recopier depuis le menu Progression. Les objectifs présents sur la carte avancent tout seuls avec la Fouille. Les totaux viennent des guides publiés (data/checklist.json) et chaque objectif est modifiable dans l'app, car les guides ne sont pas tous d'accord.
+Checklist du 100 % : tous les objectifs du jeu (histoire, braquages, recel, objets à collectionner, activités, loisirs, collections) avec des compteurs à recopier depuis le menu Progression. Les objectifs présents sur la carte ont un bouton « 📍 Où chercher ». Les totaux viennent des guides publiés (data/checklist.json) et chaque objectif est modifiable dans l'app, car les guides ne sont pas tous d'accord.
+
+Mode 📍 Où chercher : les objets du 100 % (collectibles, activités…) sont chargés mais cachés. Pour une catégorie où il te manque des objets, la carte entoure des zones de recherche de 220 m dont l'objet n'est pas au centre. Par défaut elle ignore ceux situés dans ce que tu as déjà marqué fait (cases peintes, bâtiments, lieux validés). On peut aussi cocher les objets manquants par nom, et révéler une position exacte après confirmation.
 
 Projet de fan, sans lien avec Rockstar Games.
 
