@@ -16,6 +16,7 @@
     <div id="map"></div>
     <div id="toolbar">
       <button data-mode="nav" title="Naviguer et sélectionner (N)"><span class="ic">✋</span><span class="lbl"> Naviguer</span></button>
+      <button data-mode="search" title="Fouiller un secteur (O)"><span class="ic">🔍</span><span class="lbl"> Fouiller</span></button>
       <button data-mode="paint" title="Peindre les cases faites (P)"><span class="ic">🖌</span><span class="lbl"> Peindre</span></button>
       <button data-mode="exclude" title="Exclure eau / hors carte (X)"><span class="ic">⛔</span><span class="lbl"> Exclure</span></button>
       <span class="sep"></span>
@@ -98,6 +99,11 @@
         <button id="autoWater" class="ghost" style="margin-top:6px">Exclure l'eau automatiquement</button>
       </div>
       <div class="set">
+        <h3>Catégories du 100 %</h3>
+        <p class="small muted" id="collectInfo"></p>
+        <div id="kindFilters" class="types"></div>
+      </div>
+      <div class="set">
         <h3>Lieux gtadb</h3>
         <label class="small"><input type="checkbox" id="showLieux" checked> afficher les lieux</label>
         <div id="typeFilters" class="types"></div>
@@ -118,12 +124,13 @@
         </div>
         <button id="resetAll" class="danger">Tout effacer</button>
       </div>
-      <p class="small muted">Raccourcis : N naviguer · P peindre · X exclure · R rectangle · Z polygone · M mesurer · B pinceau · Espace maintenu = déplacer · F = fait/à faire sur la zone sélectionnée · Suppr = supprimer · Échap = annuler</p>
+      <p class="small muted">Raccourcis : N naviguer · O fouiller · P peindre · X exclure · R rectangle · Z polygone · M mesurer · B pinceau · Espace maintenu = déplacer · F = fait/à faire sur la zone sélectionnée · Suppr = supprimer · Échap = annuler</p>
     </details>
   </aside>
 </div>
 <div id="toast"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="collect.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

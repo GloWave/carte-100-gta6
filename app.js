@@ -19,6 +19,7 @@ const HINTS = {
   exclude: (TOUCH ? 'Glisser le doigt' : 'Cliquer-glisser') + ' pour exclure (ou réinclure) des cases : elles ne comptent plus dans le %. ' + (TOUCH ? 'Deux doigts = déplacer et zoomer.' : 'Espace maintenu = déplacer.'),
   rect: (TOUCH ? 'Glisser le doigt' : 'Cliquer-glisser') + ' pour tracer une zone rectangulaire. Le type se choisit dans la liste en haut.',
   draw: 'Cliquer pour poser les points, double-clic ou Entrée pour fermer, Retour arrière = annuler un point, Échap = abandonner.',
+  search: (TOUCH ? 'Touche' : 'Clique') + ' l’endroit que tu viens de fouiller (îlot de 250 m ou zone tracée), puis indique ce que tu y as trouvé.',
   measure: 'Cliquer deux points pour mesurer la distance.' + (GTADB ? '' : ' Avec une distance connue en jeu, on étalonne l\'échelle.')
 };
 
@@ -28,7 +29,8 @@ function defaultState() {
     version: 2, source: SOURCE, image: null, mPerPx: GTADB ? 1 : null, style: 'day',
     grid: { cellPx: GTADB ? 100 : 64, done: [], excluded: [], waterApplied: false },
     zones: [], nextId: 1, showGrid: true, showLieux: true,
-    lieuxDone: [], hiddenTypes: ['demolished', 'construction']
+    lieuxDone: [], hiddenTypes: ['demolished', 'construction'],
+    found: {}, searched: {}, extras: {}, hints: {}, countedKinds: null
   };
 }
 function loadState() {
@@ -147,7 +149,7 @@ function setStyle(style) {
   baseLayer = new GtadbLayer('', {
     set: S.style, pane: 'base', tileSize: 256, minZoom: -6, maxZoom: 3, minNativeZoom: -5, maxNativeZoom: 1, noWrap: true,
     bounds: L.latLngBounds([-16384, -16384], [16384, 16384]),
-    attribution: '<a href="https://map.gtadb.org" target="_blank" rel="noopener">GTA VI Map Tiles &amp; Landmarks Data (CC BY 4.0) — map.gtadb.org</a>'
+    attribution: '<a href="https://map.gtadb.org" target="_blank" rel="noopener">GTA VI Map Tiles &amp; Landmarks Data (CC BY 4.0) — map.gtadb.org</a> · <a href="https://github.com/fbritoferreira/gta6" target="_blank" rel="noopener">Open GTA 6 Map (CC BY 4.0)</a>'
   }).addTo(map);
   $('#map').style.background = GTADB_SETS[S.style].sea;
 }
@@ -164,6 +166,7 @@ async function initGtadb() {
   map.fitBounds(L.latLngBounds([by0, bx0], [by1, bx1]));
   $('#mapName').textContent = 'GTA 6 · ' + fmtDist(W) + ' × ' + fmtDist(H) + ' · échelle 1/1 (mètres du jeu)';
   buildLieux();
+  collectInit();
   gridLayer.redraw(); refreshAll();
 }
 function loadWater() {
@@ -277,6 +280,7 @@ function setMode(m) {
   clearTimeout(hintTimer); hintTimer = setTimeout(() => h.classList.add('fade'), TOUCH ? 4000 : 9000);
   map.closePopup();
   renderPanel();
+  collectModeChanged(m);
 }
 document.querySelectorAll('#toolbar [data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
 
@@ -498,9 +502,10 @@ function openPopup(z, ll) {
   const d = document.createElement('div'), s = stats(z);
   d.innerHTML = '<b>' + esc(z.name) + '</b><div class="small muted">' + TYPE_LABEL[z.type] + ' · ' + fmtArea(geom(z).area) + '</div>' +
     (s ? '<div class="small" style="margin-top:6px">' + statLines(s) + '<b>' + s.pct + ' %</b></div>' : statusBtns(z)) +
-    '<button class="edit-btn" style="width:100%;margin-top:6px">Modifier…</button>';
+    '<div class="row" style="margin-top:6px;flex-wrap:nowrap"><button class="search-btn" style="flex:1">🔍 Fouille</button><button class="edit-btn" style="flex:1">Modifier…</button></div>';
   d.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { setStatus(z, b.dataset.v); map.closePopup(); });
   d.querySelector('.edit-btn').onclick = () => { map.closePopup(); select(z.id); openSheet(); };
+  d.querySelector('.search-btn').onclick = () => { map.closePopup(); openSearch('z:' + z.id); };
   L.popup({ autoPan: false }).setLatLng(ll).setContent(d).openOn(map);
 }
 function setStatus(z, v) { z.status = v; touch(z); save(); refreshAll(); }
@@ -586,6 +591,7 @@ map.on('click', e => {
   if (sheetOpen()) { closeSheet(); return; }
   if (mode === 'draw') drawClick(e.latlng);
   else if (mode === 'measure') measureClick(e.latlng);
+  else if (mode === 'search') searchTap(e.latlng);
   else if (mode === 'nav' && selected != null) select(null);
 });
 
@@ -595,18 +601,22 @@ function renderProgress() {
   const cd = done.size;
   const bats = S.zones.filter(z => z.type === 'batiment'), bd = bats.filter(z => z.status === 'done').length;
   const li = LIEUX.filter(lieuVisible), ld = li.filter(l => lieuxDone.has(l.id)).length;
-  const all = pct(cd + bd + ld, total + bats.length + li.length);
+  const co = collectStats();
+  const all = pct(cd + bd + ld + co.found, total + bats.length + li.length + co.total);
   $('#pillPct').textContent = all + ' %'; $('#pillBar').style.width = all + '%';
   $('#progress').innerHTML =
     '<div class="row"><span class="big">' + all + ' %</span><span class="small muted">complétion globale</span></div>' +
     '<div class="bar"><i style="width:' + all + '%"></i></div>' +
     '<div class="stat"><span>Exploration</span><span>' + fr(cd) + ' / ' + fr(total) + ' cases · ' + pct(cd, total) + ' %</span></div>' +
     '<div class="stat"><span>Bâtiments tracés</span><span>' + bd + ' / ' + bats.length + '</span></div>' +
-    (LIEUX.length ? '<div class="stat"><span>Lieux gtadb</span><span>' + fr(ld) + ' / ' + fr(li.length) + ' · ' + pct(ld, li.length) + ' %</span></div>' : '');
+    (LIEUX.length ? '<div class="stat"><span>Lieux gtadb</span><span>' + fr(ld) + ' / ' + fr(li.length) + ' · ' + pct(ld, li.length) + ' %</span></div>' : '') +
+    (co.total ? '<div class="stat"><span>Objets du 100 %</span><span>' + fr(co.found) + ' / ' + fr(co.total) + ' · ' + pct(co.found, co.total) + ' %</span></div>' +
+      '<div class="stat small muted"><span>Secteurs fouillés</span><span>' + co.searched + ' · dont ' + co.complete + ' terminés ✅</span></div>' : '');
 }
 
 function renderPanel() {
   const p = $('#panel');
+  if (renderSearchPanel(p)) return;
   if (mode === 'measure') {
     p.innerHTML = '<h2>Mesure</h2>' + (mDist
       ? '<p>Distance : <b>' + fmtDist(mDist) + '</b>' + (GTADB ? '' : ' (' + Math.round(mDist) + ' px)') + '</p>' +
@@ -696,7 +706,7 @@ function renderSettings() {
   $('#showLieux').checked = S.showLieux !== false;
 }
 
-function refreshAll() { renderZones(); renderTree(); renderProgress(); renderPanel(); renderSettings(); }
+function refreshAll() { renderZones(); renderTree(); renderProgress(); renderPanel(); renderSettings(); collectRefresh(); }
 
 /* ---------- réglages ---------- */
 $('#source').onchange = e => { localStorage.setItem('carte100:source', e.target.value); location.reload(); };
@@ -821,6 +831,13 @@ function mergeStates(loc, rem) {
   }
   out.zones = [...zs.values()];
   const ex = new Set(out.grid.excluded); out.grid.done = out.grid.done.filter(k => !ex.has(k));
+  out.found = { ...(rem.found || {}), ...(loc.found || {}) };
+  out.hints = { ...(rem.hints || {}) };
+  for (const [k, v] of Object.entries(loc.hints || {})) out.hints[k] = Math.max(v, out.hints[k] || 0);
+  out.searched = { ...(rem.searched || {}) };
+  for (const [k, v] of Object.entries(loc.searched || {})) if (!out.searched[k] || v > out.searched[k]) out.searched[k] = v;
+  out.extras = JSON.parse(JSON.stringify(rem.extras || {}));
+  for (const [sid, o] of Object.entries(loc.extras || {})) for (const [k, n] of Object.entries(o)) { out.extras[sid] = out.extras[sid] || {}; out.extras[sid][k] = Math.max(n, out.extras[sid][k] || 0); }
   out.updatedAt = Math.max(loc.updatedAt || 0, rem.updatedAt || 0, Date.now());
   return out;
 }
@@ -915,7 +932,7 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Escape') { cancelDraw(); return; }
     if (e.key === 'Backspace') { drawPts.pop(); if (drawLine) drawLine.setLatLngs(drawPts); e.preventDefault(); return; }
   }
-  const m = { n: 'nav', p: 'paint', x: 'exclude', r: 'rect', z: 'draw', m: 'measure' }[k];
+  const m = { n: 'nav', o: 'search', p: 'paint', x: 'exclude', r: 'rect', z: 'draw', m: 'measure' }[k];
   if (m && !e.metaKey && !e.ctrlKey) { setMode(m); return; }
   if (k === 'b') { const s = $('#brush'); s.selectedIndex = (s.selectedIndex + 1) % s.options.length; toast('Pinceau : ' + s.options[s.selectedIndex].text); return; }
   if (e.key === 'Escape' && sheetOpen()) { closeSheet(); return; }
