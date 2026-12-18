@@ -14,7 +14,9 @@ const KIND_FR = {
   bookswap: 'Échanges de livres', mural: 'Fresques 1010', streetart: 'Street art Ahol', vehicle: 'Véhicules remarquables',
   bridge: 'Passages sous les ponts', knife: 'Knife flights', basejump: 'BASE jumps et parachute', fishing: 'Spots de pêche',
   hunting: 'Chasse', event: 'Événements aléatoires', safe: 'Coffres-forts', towatm: 'Distributeurs à remorquer',
-  payday: 'Prêts sur salaire', weapon: 'Armes à ramasser'
+  payday: 'Prêts sur salaire', weapon: 'Armes à ramasser',
+  scoop: 'Conteneurs SCOOP', loot: 'Caisses jaunes', doubloon: 'Doublons', watch: 'Montres de luxe',
+  clothing: 'Vêtements à ramasser', kittylab: 'Labos Kitty Litter', easteregg: 'Secrets et easter eggs'
 };
 const ZONE_R = 110;   // rayon d'une zone de recherche, en mètres
 const NEAR_LIEU = 40; // un objet à moins de 40 m d'un lieu validé compte comme couvert
@@ -25,7 +27,7 @@ const FIND = { kinds: null, skipDone: true, picked: null, q: '' }; // picked : i
 /* ---------- chargement du fichier caché ---------- */
 async function collectInit() {
   try {
-    const txt = await fetch('data/collectibles.dat').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
+    const txt = await fetch('data/collectibles.dat?v=4').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
     const bin = Uint8Array.from(atob(txt.trim()), c => c.charCodeAt(0));
     const json = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
     const d = JSON.parse(json);

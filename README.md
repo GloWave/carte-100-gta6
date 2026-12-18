@@ -13,3 +13,5 @@ Projet de fan, sans lien avec Rockstar Games.
 Carte et lieux : GTA VI Map Tiles & Landmarks Data (CC BY 4.0) — https://map.gtadb.org. Les fichiers `data/gta6.json` (lieux simplifiés) et `data/eau.png` (masque de l'eau calculé à partir des tuiles) sont dérivés de ces données, sous la même licence.
 
 Objets du 100 % : Open GTA 6 Map (CC BY 4.0) — https://github.com/fbritoferreira/gta6. Le fichier `data/collectibles.dat` (positions converties en mètres, compressées et encodées pour éviter les spoils) est produit par `python3 tools/build-collectibles.py`.
+
+Mise à jour des données : `python3 tools/build-lieux.py` (lieux gtadb, garde la progression) puis `python3 tools/build-collectibles.py` (objets). Monter ensuite le `?v=` dans index.html et dans les trois `fetch` des fichiers `data/`.

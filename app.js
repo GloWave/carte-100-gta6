@@ -11,7 +11,7 @@ const TYPE_LABEL = { ville: 'Ville', quartier: 'Quartier', batiment: 'Bâtiment'
 const STATUS_LABEL = { todo: 'À faire', wip: 'En cours', done: 'Fait' };
 const STATUS_COLOR = { todo: '#e5484d', wip: '#f5a524', done: '#30a46c' };
 const TYPE_COLOR = { ville: '#c4a7ff', quartier: '#ffd166' };
-const LIEU_TYPES = { residential: 'Résidentiel', retail: 'Commerce', transportation: 'Transport', demolished: 'Démoli', natural: 'Nature', industrial: 'Industriel', hotel: 'Hôtel', leisure: 'Loisirs', government: 'Administration', closed: 'Fermé', utilities: 'Services', landmark: 'Monument', public: 'Public', restaurant: 'Restaurant', construction: 'Chantier', office: 'Bureaux', agriculture: 'Agriculture' };
+const LIEU_TYPES = { residential: 'Résidentiel', retail: 'Commerce', transportation: 'Transport', demolished: 'Démoli', natural: 'Nature', industrial: 'Industriel', hotel: 'Hôtel', leisure: 'Loisirs', government: 'Administration', closed: 'Fermé', utilities: 'Services', landmark: 'Monument', public: 'Public', restaurant: 'Restaurant', construction: 'Chantier', office: 'Bureaux', agriculture: 'Agriculture', garage: 'Garage et station-service', enterable: 'On peut entrer', events: 'Événement', unconfirmed: 'À confirmer' };
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 const HINTS = {
   nav: TOUCH ? 'Glisser pour se déplacer, pincer pour zoomer, toucher une zone ou un lieu pour le valider.' : 'Glisser pour se déplacer, molette pour zoomer, clic sur une zone ou un lieu pour le valider.',
@@ -155,7 +155,7 @@ function setStyle(style) {
 }
 
 async function initGtadb() {
-  DATA = await fetch('data/gta6.json').then(r => r.json());
+  DATA = await fetch('data/gta6.json?v=4').then(r => r.json());
   const [bx0, by0, bx1, by1] = DATA.bounds;
   X0 = bx0; Y0 = by0; W = bx1 - bx0; H = by1 - by0;
   setStyle(S.style);
@@ -390,7 +390,7 @@ map.on('zoomend', () => { for (const [id, m] of lieuMarkers) m.setRadius(lieuxDo
 const lieuVisible = l => !l.t.some(t => S.hiddenTypes.includes(t));
 function buildLieux() {
   if (!DATA) return;
-  LIEUX = DATA.lieux.map(([id, n, x, y, t]) => ({ id, n, x, y, t }));
+  LIEUX = DATA.lieux.map(([id, n, x, y, t]) => ({ id, n: n || 'Lieu sans nom', x, y, t }));
   renderLieux(); renderTypeFilters();
 }
 function lieuStyle(l) {
@@ -413,7 +413,7 @@ function openLieu(l, quick) {
   if (quick && !lieuxDone.has(l.id)) setLieu(l, true); else quick = false;
   const d = document.createElement('div'), isD = lieuxDone.has(l.id);
   const parts = l.n.split(',').map(s => s.trim());
-  d.innerHTML = '<img class="lieu-photo" loading="lazy" alt="" src="https://raw.githubusercontent.com/rolux/gtadb.org/main/map/photos/6/' + encodeURIComponent(l.id) + ',ig.jpg">' +
+  d.innerHTML = '<img class="lieu-photo" loading="lazy" alt="" src="https://raw.githubusercontent.com/rolux/gtadb.org/main/map/photos/6/' + encodeURIComponent(l.id.split('.')[0]) + ',ig.jpg">' +
     '<b>' + esc(parts[0]) + '</b><div class="small muted">' + esc(parts.slice(1).join(', ')) + '</div>' +
     '<div class="small muted">' + l.t.map(t => LIEU_TYPES[t] || t).join(' · ') + ' · ' + l.id + ' · x ' + Math.round(l.x) + ', y ' + Math.round(l.y) + '</div>' +
     (quick ? '<div class="done-msg">✅ Marqué fait</div>' : '') +
