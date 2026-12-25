@@ -61,6 +61,7 @@ textarea{min-height:64px;resize:vertical}
 .view{display:none;height:100%;overflow-y:auto;overscroll-behavior:contain;padding-bottom:24px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 body[data-tab=carte] [data-view=carte],body[data-tab=cartes] [data-view=cartes],body[data-tab=objectifs] [data-view=objectifs],body[data-tab=plus] [data-view=plus]{display:block}
 #side header{padding:22px 18px 6px}
+#panel .seg{margin:10px 0}
 #side section,#side details#settings{padding:14px 18px}
 #side section+section,#side details#settings{border-top:1px solid var(--line)}
 #side #alGrid section{border:0}

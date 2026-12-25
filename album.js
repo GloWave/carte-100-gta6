@@ -39,7 +39,7 @@ function cardsLeft(si) {
 }
 const cardsTotals = () => { const total = SLOTS.length, left = CO.cards.series.reduce((a, s, i) => a + cardsLeft(i), 0); return { total, left, found: total - left }; };
 const cardZones = c => [...c.items, ...c.loose].filter(i => !(S.found[i.id] > 0));
-const cardImg = c => 'img/cartes/' + (c.img || c.si + '-dos') + '.webp?v=7';
+const cardImg = c => 'img/cartes/' + (c.img || c.si + '-dos') + '.webp?v=8';
 const cardName = c => c.who + (c.col ? ' (' + c.col + ')' : '');
 const dot = col => col ? '<i class="cdot" style="background:' + COUL[col] + '"></i>' : '';
 const ico = n => '<svg aria-hidden="true"><use href="#i-' + n + '"/></svg>';
@@ -77,7 +77,7 @@ function renderAlbum() {
     box.innerHTML = '<header><div class="row"><h1>Mes cartes</h1><span id="alCount" class="count"></span></div><div class="bar"><i id="alBar"></i></div>' +
       '<div class="seg" role="group" aria-label="Cartes affichées"><button id="alTodo" data-vue="todo"></button><button id="alFound" data-vue="found"></button></div></header>' +
       '<div id="alSeries" aria-label="Séries"><button data-s="" class="all"><em>Toutes</em><span>les séries</span></button>' +
-      CO.cards.series.map((s, i) => '<button data-s="' + i + '" title="' + esc(s.nom) + '" aria-label="' + esc(s.nom) + '"><img src="img/cartes/' + i + '-dos.webp?v=7" alt="" width="48" height="74"><span></span></button>').join('') + '</div>' +
+      CO.cards.series.map((s, i) => '<button data-s="' + i + '" title="' + esc(s.nom) + '" aria-label="' + esc(s.nom) + '"><img src="img/cartes/' + i + '-dos.webp?v=8" alt="" width="48" height="74"><span></span></button>').join('') + '</div>' +
       '<div class="alsearch"><input type="search" id="alQ" placeholder="Chercher un nom, une couleur" aria-label="Chercher une carte"></div><div id="alGrid"></div>';
     box.querySelectorAll('[data-vue]').forEach(b => b.onclick = () => { AL.vue = b.dataset.vue; albumGrid(); });
     box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { AL.serie = AL.serie === b.dataset.s ? '' : b.dataset.s; albumGrid(); });
@@ -129,7 +129,7 @@ function openCard(c) {
     (c.img ? (c.col ? '<p class="small muted">Sur l’image, la couleur peut être celle d’une autre version.</p>' : '') : '<p class="small muted">Pas encore d’image de cette carte : voici le dos de la série.</p>') +
     (f ? '<p class="small">' + (c.own ? 'Déjà trouvée d’après ta vidéo.' : 'Marquée trouvée.') + '</p>' :
       (c.maybe ? '<p class="small">Nom illisible sur ta vidéo : tu l’as peut-être déjà.</p>' : '') +
-      (z.length ? '<p class="small">' + (z.length > 1 ? z.length + ' zones possibles : ' : 'Zone de recherche : ') + groupByRegion(z).map(([r, i]) => esc(r) + (i.length > 1 ? ' × ' + i.length : '')).join(', ') + '.' + (sure ? '' : ' À vérifier : la version exacte n’y est pas connue.') + '</p>' : '<p class="small">Aucun lieu connu pour l’instant.</p>')) +
+      (z.length ? '<p class="small">' + (z.length > 1 ? z.length + ' lieux possibles : ' : 'À chercher ici : ') + groupByRegion(z).map(([r, i]) => esc(r) + (i.length > 1 ? ' × ' + i.length : '')).join(', ') + '.' + (sure ? '' : ' À vérifier : la version exacte n’y est pas connue.') + '</p>' : '<p class="small">Aucun lieu connu pour l’instant.</p>')) +
     '</div><div class="acts">' +
     (f ? (c.own ? '' : '<button class="undo">Remettre à trouver</button>') : '<button class="primary found">Je l’ai trouvée</button>' + (z.length ? '<button class="see">Voir sur la carte</button>' : '')) + '</div>';
   const on = (s, fn) => { const b = d.querySelector(s); if (b) b.onclick = () => { d.close(); fn && fn(); }; };
@@ -140,7 +140,7 @@ function openCard(c) {
 function focusCard(c) { // la carte n'affiche plus que les zones de cette carte
   FIND.kinds = ['card']; FIND.picked = null; FIND.q = ''; FIND.serie = ''; FIND.focus = c.key;
   setTab('carte'); setMode('search');
-  const pts = cardZones(c).map(hintCenter);
+  const pts = cardZones(c).map(findPos);
   if (pts.length) map.flyToBounds(L.latLngBounds(pts).pad(.35), { maxZoom: 0, duration: .7 });
 }
 
@@ -152,7 +152,7 @@ function renderLayers() {
   if (mode !== 'search' || !CO) { bar.innerHTML = ''; return; }
   if (c) {
     const n = cardZones(c).length;
-    bar.innerHTML = '<button class="fb-card" aria-label="Voir la fiche"><img src="' + cardImg(c) + '" alt="" width="36" height="56"><span><b>' + esc(cardName(c)) + '</b><small>' + n + ' zone' + (n > 1 ? 's' : '') + '</small></span></button>' +
+    bar.innerHTML = '<button class="fb-card" aria-label="Voir la fiche"><img src="' + cardImg(c) + '" alt="" width="36" height="56"><span><b>' + esc(cardName(c)) + '</b><small>' + n + (n > 1 ? ' lieux' : ' lieu') + '</small></span></button>' +
       '<button class="primary">Trouvée</button><button class="iconbtn" aria-label="Revenir à toutes les cartes">' + ico('fermer') + '</button>';
     const [a, b, x] = bar.querySelectorAll('button');
     a.onclick = () => openCard(c); b.onclick = () => markFound(c); x.onclick = () => { FIND.focus = null; renderPanel(); findRefresh(); };
@@ -160,7 +160,7 @@ function renderLayers() {
   }
   const n = findTargets().length;
   const what = !FIND.kinds ? 'Choisis ce que tu cherches' : isCards() ? (FIND.serie === '' ? 'Toutes les séries' : CO.cards.series[FIND.serie].nom) : (findOptions().find(o => o.v === FIND.kinds.join(',')) || { label: kindLabel(FIND.kinds[0]) }).label;
-  bar.innerHTML = '<button class="fb-all"><span><b>' + esc(what) + '</b><small>' + (FIND.kinds ? n + ' zone' + (n > 1 ? 's' : '') + ' de recherche' : 'Cartes, magazines, flamingos…') + '</small></span>' + ico('filtre') + '</button>';
+  bar.innerHTML = '<button class="fb-all"><span><b>' + esc(what) + '</b><small>' + (FIND.kinds ? n + (n > 1 ? ' lieux' : ' lieu') + ' où chercher' : 'Cartes, magazines, flamingos…') + '</small></span>' + ico('filtre') + '</button>';
   bar.firstChild.onclick = () => { setTab('carte'); openSheet(); };
 }
 function showCards() {

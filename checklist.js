@@ -8,7 +8,7 @@ const ckOpen = new Set();
 
 async function checklistInit() {
   try {
-    CK = await fetch('data/checklist.json?v=7').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    CK = await fetch('data/checklist.json?v=8').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
     S.check = S.check || {}; S.checkTarget = S.checkTarget || {};
     renderProgress();
   } catch (e) { console.warn(e); toast('Checklist indisponible : ' + e.message); }

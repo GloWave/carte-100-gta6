@@ -19,7 +19,7 @@ const HINTS = {
   exclude: (TOUCH ? 'Glisser le doigt' : 'Cliquer-glisser') + ' pour exclure (ou réinclure) des cases : elles ne comptent plus dans le %. ' + (TOUCH ? 'Deux doigts = déplacer et zoomer.' : 'Espace maintenu = déplacer.'),
   rect: (TOUCH ? 'Glisser le doigt' : 'Cliquer-glisser') + ' pour tracer une zone rectangulaire. Le type se choisit dans la liste en haut.',
   draw: 'Cliquer pour poser les points, double-clic ou Entrée pour fermer, Retour arrière = annuler un point, Échap = abandonner.',
-  search: 'Choisis une catégorie où il te manque des objets : la carte entoure des zones de recherche.',
+  search: 'Choisis une catégorie où il te manque des objets : la carte montre où ils sont.',
   measure: 'Cliquer deux points pour mesurer la distance.' + (GTADB ? '' : ' Avec une distance connue en jeu, on étalonne l\'échelle.')
 };
 
@@ -157,7 +157,7 @@ function setStyle(style) {
 }
 
 async function initGtadb() {
-  DATA = await fetch('data/gta6.json?v=7').then(r => r.json());
+  DATA = await fetch('data/gta6.json?v=8').then(r => r.json());
   const [bx0, by0, bx1, by1] = DATA.bounds;
   X0 = bx0; Y0 = by0; W = bx1 - bx0; H = by1 - by0;
   setStyle(S.style);
