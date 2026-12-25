@@ -39,7 +39,7 @@ function cardsLeft(si) {
 }
 const cardsTotals = () => { const total = SLOTS.length, left = CO.cards.series.reduce((a, s, i) => a + cardsLeft(i), 0); return { total, left, found: total - left }; };
 const cardZones = c => [...c.items, ...c.loose].filter(i => !(S.found[i.id] > 0));
-const cardImg = c => 'img/cartes/' + (c.img || c.si + '-dos') + '.webp?v=8';
+const cardImg = c => 'img/cartes/' + (c.img || c.si + '-dos') + '.webp?v=9';
 const cardName = c => c.who + (c.col ? ' (' + c.col + ')' : '');
 const dot = col => col ? '<i class="cdot" style="background:' + COUL[col] + '"></i>' : '';
 const ico = n => '<svg aria-hidden="true"><use href="#i-' + n + '"/></svg>';
@@ -77,7 +77,7 @@ function renderAlbum() {
     box.innerHTML = '<header><div class="row"><h1>Mes cartes</h1><span id="alCount" class="count"></span></div><div class="bar"><i id="alBar"></i></div>' +
       '<div class="seg" role="group" aria-label="Cartes affichées"><button id="alTodo" data-vue="todo"></button><button id="alFound" data-vue="found"></button></div></header>' +
       '<div id="alSeries" aria-label="Séries"><button data-s="" class="all"><em>Toutes</em><span>les séries</span></button>' +
-      CO.cards.series.map((s, i) => '<button data-s="' + i + '" title="' + esc(s.nom) + '" aria-label="' + esc(s.nom) + '"><img src="img/cartes/' + i + '-dos.webp?v=8" alt="" width="48" height="74"><span></span></button>').join('') + '</div>' +
+      CO.cards.series.map((s, i) => '<button data-s="' + i + '" title="' + esc(s.nom) + '" aria-label="' + esc(s.nom) + '"><img src="img/cartes/' + i + '-dos.webp?v=9" alt="" width="48" height="74"><span></span></button>').join('') + '</div>' +
       '<div class="alsearch"><input type="search" id="alQ" placeholder="Chercher un nom, une couleur" aria-label="Chercher une carte"></div><div id="alGrid"></div>';
     box.querySelectorAll('[data-vue]').forEach(b => b.onclick = () => { AL.vue = b.dataset.vue; albumGrid(); });
     box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { AL.serie = AL.serie === b.dataset.s ? '' : b.dataset.s; albumGrid(); });
