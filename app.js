@@ -119,6 +119,9 @@ map.createPane('grid').style.zIndex = 350;
 map.getPane('grid').style.pointerEvents = 'none';
 map.createPane('lieux').style.zIndex = 620;
 const lieuxRenderer = L.canvas({ pane: 'lieux', padding: .3 });
+// le canvas des lieux capte les clics même vide : les points à trouver passent au-dessus de lui
+map.createPane('find').style.zIndex = 630;
+const findRenderer = L.svg({ pane: 'find', padding: .3 });
 
 // origine et étendue de la grille (en unités de carte)
 let X0 = 0, Y0 = 0, W = 0, H = 0, cols = 0, rows = 0;
@@ -157,7 +160,7 @@ function setStyle(style) {
 }
 
 async function initGtadb() {
-  DATA = await fetch('data/gta6.json?v=10').then(r => r.json());
+  DATA = await fetch('data/gta6.json?v=11').then(r => r.json());
   const [bx0, by0, bx1, by1] = DATA.bounds;
   X0 = bx0; Y0 = by0; W = bx1 - bx0; H = by1 - by0;
   setStyle(S.style);
@@ -610,7 +613,12 @@ map.on('click', e => {
   if (sheetOpen()) { closeSheet(); return; }
   if (mode === 'draw') drawClick(e.latlng);
   else if (mode === 'measure') measureClick(e.latlng);
-  else if (mode === 'nav' && selected != null) select(null);
+  else if (mode === 'search') { const i = findNear(e.containerPoint); if (i) openZone(i, findPos(i)); }
+  else if (mode === 'nav') { // le canvas des lieux recouvre les zones tracées : on retrouve la plus petite sous le doigt
+    const z = S.zones.filter(z => layers.has(z.id) && inBox(geom(z), e.latlng.lng, e.latlng.lat) && pip(e.latlng.lng, e.latlng.lat, z.pts))
+      .sort((a, b) => RANK[a.type] - RANK[b.type])[0];
+    if (z) { select(z.id); openPopup(z, e.latlng); } else if (selected != null) select(null);
+  }
 });
 
 /* ---------- panneau latéral ---------- */
