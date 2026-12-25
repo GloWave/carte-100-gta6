@@ -76,9 +76,11 @@ const idbSet = (k, v) => idbOp('readwrite', s => s.put(v, k));
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let toastTimer;
-function toast(msg) {
+function toast(msg, act, fn) { // act : libellé d'un bouton facultatif (« Annuler »)
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  const hide = () => t.classList.remove('show');
+  if (act) { const b = document.createElement('button'); b.textContent = act; b.onclick = () => { hide(); fn(); }; t.append(b); }
+  clearTimeout(toastTimer); toastTimer = setTimeout(hide, act ? 6000 : 2600);
 }
 const pct = (a, b) => b ? Math.floor(a / b * 1000) / 10 : 0;
 const fr = n => n.toLocaleString('fr-FR');
@@ -155,7 +157,7 @@ function setStyle(style) {
 }
 
 async function initGtadb() {
-  DATA = await fetch('data/gta6.json?v=6').then(r => r.json());
+  DATA = await fetch('data/gta6.json?v=7').then(r => r.json());
   const [bx0, by0, bx1, by1] = DATA.bounds;
   X0 = bx0; Y0 = by0; W = bx1 - bx0; H = by1 - by0;
   setStyle(S.style);
@@ -163,7 +165,7 @@ async function initGtadb() {
   computeGrid();
   WATER = await loadWater();
   if (!S.grid.waterApplied) { applyWater(); S.grid.waterApplied = true; save(); }
-  map.fitBounds(L.latLngBounds([by0, bx0], [by1, bx1]));
+  map.fitBounds(L.latLngBounds([by0, bx0], [by1, bx1]), { animate: false });
   $('#mapName').textContent = 'GTA 6 · ' + fmtDist(W) + ' × ' + fmtDist(H) + ' · échelle 1/1 (mètres du jeu)';
   buildLieux();
   collectInit();
@@ -267,6 +269,7 @@ function redrawGrid() {
 }
 
 /* ---------- modes ---------- */
+const TOOL_LABEL = { paint: 'Peindre', exclude: 'Exclure', rect: 'Rectangle', draw: 'Polygone', measure: 'Mesurer' };
 let mode = 'nav', spaceDown = false, hintTimer;
 const pointers = new Set();
 const el = map.getContainer();
@@ -274,7 +277,8 @@ function setMode(m) {
   if (mode === 'draw' && m !== 'draw') cancelDraw();
   if (mode === 'measure' && m !== 'measure') clearMeasure();
   mode = m; document.body.dataset.mode = m;
-  document.querySelectorAll('#toolbar [data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  document.querySelectorAll('#toolbar [data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
+  $('#toolName').textContent = TOOL_LABEL[m] || ''; toolsMenu(false);
   (m === 'paint' || m === 'exclude' || m === 'rect') ? map.dragging.disable() : map.dragging.enable();
   el.classList.toggle('crosshair', m !== 'nav');
   const h = $('#hint'); h.textContent = HINTS[m]; h.classList.remove('fade');
@@ -283,7 +287,16 @@ function setMode(m) {
   renderPanel();
   collectModeChanged(m);
 }
-document.querySelectorAll('#toolbar [data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+document.querySelectorAll('#toolbar [data-mode]').forEach(b => b.onclick = () => { closeSheet(); setMode(b.dataset.mode); });
+function toolsMenu(open) { $('#toolbar').hidden = !open; $('#toolsBtn').setAttribute('aria-expanded', open); }
+$('#toolsBtn').onclick = () => toolsMenu($('#toolbar').hidden);
+$('#toolEnd').onclick = () => setMode('nav');
+document.querySelectorAll('[data-layer]').forEach(b => b.onclick = () => {
+  const l = b.dataset.layer;
+  if (l === 'lieux') { FIND.focus = null; setTab('carte'); setMode('nav'); }
+  else if (l === 'cartes') { setTab('carte'); showCards(); }
+  else { if (isCards()) FIND.kinds = null; openFind(FIND.kinds); if (isMobile()) openSheet(); }
+});
 
 /* ---------- peinture ---------- */
 let stroke = null, last = null, strokePointer = null;
@@ -416,7 +429,7 @@ function openLieu(l, quick) {
   d.innerHTML = '<img class="lieu-photo" loading="lazy" alt="" src="https://raw.githubusercontent.com/rolux/gtadb.org/main/map/photos/6/' + encodeURIComponent(l.id.split('.')[0]) + ',ig.jpg">' +
     '<b>' + esc(parts[0]) + '</b><div class="small muted">' + esc(parts.slice(1).join(', ')) + '</div>' +
     '<div class="small muted">' + l.t.map(t => LIEU_TYPES[t] || t).join(' · ') + ' · ' + l.id + ' · x ' + Math.round(l.x) + ', y ' + Math.round(l.y) + '</div>' +
-    (quick ? '<div class="done-msg">✅ Marqué fait</div>' : '') +
+    (quick ? '<div class="done-msg">Marqué fait</div>' : '') +
     '<div class="status-btns"><button data-v="todo" class="' + (isD ? '' : 'on') + '">' + (quick ? 'Annuler' : 'À faire') + '</button><button data-v="done" class="' + (isD ? 'on' : '') + '">Fait</button></div>';
   d.querySelector('img').onerror = e => e.target.remove();
   d.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { setLieu(l, b.dataset.v === 'done'); map.closePopup(); });
@@ -506,7 +519,7 @@ function openPopup(z, ll) {
   if (z.type === 'batiment' && z.status !== 'done') { z.status = 'done'; touch(z); save(); refreshAll(); quick = true; }
   const d = document.createElement('div'), s = stats(z);
   d.innerHTML = '<b>' + esc(z.name) + '</b><div class="small muted">' + TYPE_LABEL[z.type] + ' · ' + fmtArea(geom(z).area) + '</div>' +
-    (s ? '<div class="small" style="margin-top:6px">' + statLines(s) + '<b>' + s.pct + ' %</b></div>' : (quick ? '<div class="done-msg">✅ Marqué fait</div>' : '') + statusBtns(z)) +
+    (s ? '<div class="small" style="margin-top:6px">' + statLines(s) + '<b>' + s.pct + ' %</b></div>' : (quick ? '<div class="done-msg">Marqué fait</div>' : '') + statusBtns(z)) +
     '<div class="row" style="margin-top:6px;flex-wrap:nowrap"><button class="edit-btn" style="flex:1">Modifier…</button></div>';
   d.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { setStatus(z, b.dataset.v); map.closePopup(); });
   d.querySelector('.edit-btn').onclick = () => { map.closePopup(); select(z.id); openSheet(); };
@@ -515,6 +528,7 @@ function openPopup(z, ll) {
 function setStatus(z, v) { z.status = v; touch(z); save(); refreshAll(); }
 
 function select(id, fly) {
+  if (id != null) setTab('carte');
   selected = id; restyle(); renderTree(); renderPanel();
   const z = zoneById(id);
   if (z && fly) map.flyToBounds(L.latLngBounds(z.pts), { maxZoom: 1, duration: .5 });
@@ -592,6 +606,7 @@ function measureClick(ll) {
 }
 
 map.on('click', e => {
+  if (!$('#toolbar').hidden) { toolsMenu(false); return; }
   if (sheetOpen()) { closeSheet(); return; }
   if (mode === 'draw') drawClick(e.latlng);
   else if (mode === 'measure') measureClick(e.latlng);
@@ -604,11 +619,12 @@ function renderProgress() {
   const cd = done.size;
   const bats = S.zones.filter(z => z.type === 'batiment'), bd = bats.filter(z => z.status === 'done').length;
   const li = LIEUX.filter(lieuVisible), ld = li.filter(l => lieuxDone.has(l.id)).length;
-  const all = pct(cd + bd + ld, total + bats.length + li.length);
-  $('#pillPct').textContent = all + ' %'; $('#pillBar').style.width = all + '%';
+  
+  const ck1 = checklistStats(), ct = SLOTS.length ? cardsTotals() : null;
   $('#progress').innerHTML =
-    '<div class="row"><span class="big">' + all + ' %</span><span class="small muted">complétion globale</span></div>' +
-    '<div class="bar"><i style="width:' + all + '%"></i></div>' +
+    '<div class="row start"><span class="big">' + String(ck1.pct).replace('.', ',') + ' %</span><span class="muted">des objectifs du jeu</span></div>' +
+    '<div class="bar"><i style="width:' + ck1.pct + '%"></i></div>' +
+    (ct ? '<div class="stat"><span>Cartes à collectionner</span><span>' + ct.found + ' / ' + ct.total + '</span></div>' : '') +
     '<div class="stat"><span>Exploration</span><span>' + fr(cd) + ' / ' + fr(total) + ' cases · ' + pct(cd, total) + ' %</span></div>' +
     '<div class="stat"><span>Bâtiments tracés</span><span>' + bd + ' / ' + bats.length + '</span></div>' +
     (LIEUX.length ? '<div class="stat"><span>Lieux gtadb</span><span>' + fr(ld) + ' / ' + fr(li.length) + ' · ' + pct(ld, li.length) + ' %</span></div>' : '');
@@ -631,7 +647,7 @@ function renderPanel() {
     return;
   }
   const z = zoneById(selected);
-  if (!z) { p.innerHTML = '<p class="small muted">' + (S.zones.length ? 'Clique une zone pour la modifier.' : 'Peins les cases explorées avec 🖌, valide les lieux (points roses) en cliquant dessus, ou trace tes villes, quartiers et bâtiments avec ▭ / ⬠.') + '</p>'; return; }
+  if (!z) { p.innerHTML = '<h2>Lieux</h2><p class="small muted">' + (S.zones.length ? 'Clique une zone pour la modifier.' : 'Touche un lieu (point rose) pour le valider. Pour voir où chercher tes cartes, choisis « Cartes à trouver » en haut de la carte.') + '</p>'; return; }
   const s = stats(z);
   p.innerHTML =
     '<div class="row"><h2>' + esc(z.name) + '</h2><span class="tag">' + TYPE_LABEL[z.type] + '</span></div>' +
@@ -702,7 +718,7 @@ function renderSettings() {
   $('#gridInfo').textContent = fr(cols * rows) + ' cases de ' + fmtDist(cp) + ' de côté, dont ' + fr(excluded.size) + ' exclues (eau, hors carte).';
   $('#calibInfo').textContent = S.mPerPx
     ? '1 px = ' + S.mPerPx.toFixed(3) + ' m. Image entière : ' + fmtDist(W) + ' × ' + fmtDist(H) + '.'
-    : 'Pas encore étalonnée : utilise 📏 Mesurer entre deux points dont tu connais la distance en jeu.';
+    : 'Pas encore étalonnée : utilise l’outil Mesurer entre deux points dont tu connais la distance en jeu.';
   $('#showGrid').checked = S.showGrid !== false;
   $('#showLieux').checked = S.showLieux !== false;
 }
@@ -784,8 +800,8 @@ function markDirty() {
 function setSyncState(msg, err) {
   syncMsg = msg; syncErr = !!err;
   const b = $('#syncBadge');
-  if (b) { b.textContent = SY ? (err ? '⚠︎ synchro' : '☁︎ ' + (SY.dirty ? 'en attente' : 'synchronisé')) : ''; b.classList.toggle('err', !!err); }
-  const ps = $('#pillSync'); if (ps) { ps.textContent = SY ? (err ? '⚠︎' : SY.dirty ? '…' : '☁︎') : ''; ps.classList.toggle('err', !!err); }
+  if (b) { b.textContent = SY ? (err ? 'Synchro en erreur' : SY.dirty ? 'Synchro en attente' : 'Synchronisé') : ''; b.classList.toggle('err', !!err); }
+  $('#tabSync').hidden = !(SY && err);
   const st = $('#syncStatus'); if (st) { st.textContent = msg; st.classList.toggle('err', !!err); }
 }
 async function gh(path, opt = {}) {
@@ -907,9 +923,18 @@ setInterval(() => { if (SY && document.visibilityState === 'visible') syncNow();
 const isMobile = () => matchMedia('(max-width: 800px)').matches;
 const side = $('#side');
 const sheetOpen = () => isMobile() && side.classList.contains('open');
-function openSheet() { side.classList.add('open'); document.body.classList.add('sheet-open'); }
-function closeSheet() { side.classList.remove('open'); document.body.classList.remove('sheet-open'); side.style.transform = ''; }
-$('#pill').onclick = openSheet;
+/* onglets : sur téléphone, « Carte » montre la carte (son panneau est un tiroir), les autres occupent l'écran */
+function setTab(t) {
+  document.body.dataset.tab = t;
+  document.querySelectorAll('#tabs [data-tab]').forEach(b => b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  side.classList.remove('open'); side.style.transform = ''; toolsMenu(false);
+}
+document.querySelectorAll('#tabs [data-tab]').forEach(b => b.onclick = () => {
+  if (document.body.dataset.tab === b.dataset.tab) document.querySelector('.view[data-view=' + b.dataset.tab + ']').scrollTo({ top: 0, behavior: 'smooth' });
+  setTab(b.dataset.tab);
+});
+function openSheet() { setTab('carte'); side.classList.add('open'); }
+function closeSheet() { if (isMobile()) setTab('carte'); }
 $('#sheetClose').onclick = closeSheet;
 { // glisser la poignée vers le bas pour fermer
   const h = $('#handle'); let y0 = null, dy = 0;
@@ -921,9 +946,11 @@ $('#sheetClose').onclick = closeSheet;
 
 /* ---------- clavier ---------- */
 document.addEventListener('keydown', e => {
+  if ($('#cardDlg').open) return;
   if (e.target.matches('input, textarea, select')) { if (e.key === 'Escape') e.target.blur(); return; }
   const k = e.key.toLowerCase();
   if (e.key === ' ') {
+    if (e.target.closest('button, summary, a')) return;
     if (!spaceDown) { spaceDown = true; map.dragging.enable(); el.classList.add('grab'); }
     e.preventDefault(); return;
   }
@@ -935,6 +962,7 @@ document.addEventListener('keydown', e => {
   const m = { n: 'nav', o: 'search', p: 'paint', x: 'exclude', r: 'rect', z: 'draw', m: 'measure' }[k];
   if (m && !e.metaKey && !e.ctrlKey) { setMode(m); return; }
   if (k === 'b') { const s = $('#brush'); s.selectedIndex = (s.selectedIndex + 1) % s.options.length; toast('Pinceau : ' + s.options[s.selectedIndex].text); return; }
+  if (e.key === 'Escape' && !$('#toolbar').hidden) { toolsMenu(false); return; }
   if (e.key === 'Escape' && sheetOpen()) { closeSheet(); return; }
   if (e.key === 'Escape') { if (mode !== 'nav') setMode('nav'); else select(null); return; }
   const z = zoneById(selected);
@@ -949,5 +977,6 @@ document.addEventListener('keyup', e => {
 });
 
 /* ---------- démarrage ---------- */
+setTab('carte');
 setMode('nav');
 (GTADB ? initGtadb() : initImage()).then(() => { renderSyncPanel(); if (SY) syncNow(); }).catch(err => { console.error(err); toast('Erreur de chargement : ' + err.message); });

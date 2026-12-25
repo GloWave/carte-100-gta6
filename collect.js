@@ -22,12 +22,12 @@ const ZONE_R = 110;   // rayon d'une zone de recherche, en mètres
 const NEAR_LIEU = 40; // un objet à moins de 40 m d'un lieu validé compte comme couvert
 
 let CO = null, findLayer = null;
-const FIND = { kinds: null, skipDone: true, picked: null, q: '', serie: '' }; // picked : ids choisis à la main (null = tous)
+const FIND = { kinds: null, skipDone: true, picked: null, q: '', serie: '', focus: null }; // picked : ids choisis à la main (null = tous) ; focus : une seule carte de l'album
 
 /* ---------- chargement du fichier caché ---------- */
 async function collectInit() {
   try {
-    const txt = await fetch('data/collectibles.dat?v=6').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
+    const txt = await fetch('data/collectibles.dat?v=7').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
     const bin = Uint8Array.from(atob(txt.trim()), c => c.charCodeAt(0));
     const json = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
     const d = JSON.parse(json);
@@ -37,12 +37,15 @@ async function collectInit() {
     };
     CO.kindByKey = Object.fromEntries(CO.kinds.map(k => [k.key, k]));
     CO.byId = new Map(CO.items.map(i => [i.id, i]));
-    await loadCards();
     S.found = S.found || {};
+    await loadCards();
+    albumInit();
     findLayer = L.layerGroup().addTo(map);
+    map.on('zoomend', () => findLayer.eachLayer(l => { if (l instanceof L.Circle) { const r = zoneRadius(); l.setRadius(r); l.setStyle({ dashArray: r > ZONE_R ? null : '6 5' }); } }));
     $('#collectInfo').textContent = 'Base « Open GTA 6 Map » du ' + CO.generated.split('-').reverse().join('/') + ' : ' + fr(CO.items.length) +
       ' objets connus, positions cachées. Elle est encore incomplète : un objet peut manquer à la liste.';
-    renderPanel();
+    if (CO.cards && localStorage.getItem('carte100:vue') === 'cartes' && mode === 'nav') showCards(); else { renderPanel(); renderLayers(); }
+    renderProgress();
   } catch (e) { console.warn(e); toast('Objets du 100 % indisponibles : ' + e.message); }
 }
 
@@ -50,7 +53,7 @@ async function collectInit() {
    Une carte absente du fichier est déjà trouvée (own) ; maybe = la base ne précise pas la couleur. */
 async function loadCards() {
   try {
-    CO.cards = await fetch('data/cartes.json?v=6').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    CO.cards = await fetch('data/cartes.json?v=7').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
     for (const i of CO.items) if (i.k === 'card') {
       const c = CO.cards.items[i.id];
       if (!c) { i.own = true; continue; }
@@ -60,15 +63,9 @@ async function loadCards() {
     }
   } catch (e) { console.warn(e); CO.cards = null; }
 }
-const isCards = () => !!(CO.cards && FIND.kinds && FIND.kinds.length === 1 && FIND.kinds[0] === 'card');
-/* cartes restantes d'une série : total du jeu moins celles du menu, moins celles validées depuis sur la carte */
-function cardsLeft(si) {
-  const s = CO.cards.series[si], since = new Set();
-  CO.items.forEach(i => { if (i.card && i.card.s === si && S.found[i.id] > 0) since.add(i.card.key || i.id); });
-  return Math.max(0, s.total - s.trouvees - since.size);
-}
+const isCards = () => !!(CO && CO.cards && FIND.kinds && FIND.kinds.length === 1 && FIND.kinds[0] === 'card');
 
-const kindLabel = k => (CO.kindByKey[k] ? CO.kindByKey[k].icon + ' ' : '') + (KIND_FR[k] || (CO.kindByKey[k] || {}).name || k);
+const kindLabel = k => KIND_FR[k] || (CO.kindByKey[k] || {}).name || k;
 function pipXY(x, y, ring) { // ring = [[x,y],…]
   let ins = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -99,37 +96,39 @@ function findOptions() {
 const inKinds = i => FIND.kinds && FIND.kinds.includes(i.k) && !i.own && !(isCards() && FIND.serie !== '' && !(i.card && String(i.card.s) === FIND.serie));
 function findTargets() {
   if (!CO || !FIND.kinds) return [];
-  return CO.items.filter(i => inKinds(i) && !(S.found[i.id] > 0) && (FIND.picked ? FIND.picked.has(i.id) : (i.card || !(FIND.skipDone && covered(i)))));
+  const one = FIND.focus && CO.slotByKey && CO.slotByKey.get(FIND.focus);
+  if (one) return cardFound(one) ? [] : cardZones(one);
+  return CO.items.filter(i => inKinds(i) && !(S.found[i.id] > 0) && !(i.card && i.card.slots.length && i.card.slots.every(cardFound)) && (FIND.picked ? FIND.picked.has(i.id) : (i.card || !(FIND.skipDone && covered(i)))));
 }
 
 /* ---------- ouverture depuis la checklist ou la barre d'outils ---------- */
 function openFind(kinds) {
-  FIND.kinds = kinds || FIND.kinds; FIND.picked = null; FIND.q = ''; FIND.serie = '';
+  FIND.kinds = kinds || FIND.kinds; FIND.picked = null; FIND.q = ''; FIND.serie = ''; FIND.focus = null;
+  setTab('carte');
   if (mode !== 'search') setMode('search'); else { renderPanel(); findRefresh(); }
-  if (isMobile()) { openSheet(); setTimeout(() => { const f = $('#fKind'); if (f) side.scrollTop += f.closest('section').getBoundingClientRect().top - side.getBoundingClientRect().top - 24; }, 350); }
 }
 function collectModeChanged(m) { // en mode recherche, les lieux roses masqueraient les cercles
   if (m === 'search') lieuxGroup.remove(); else if (S.showLieux) lieuxGroup.addTo(map);
+  if (CO && (m === 'search' || m === 'nav')) localStorage.setItem('carte100:vue', m === 'search' && isCards() ? 'cartes' : 'lieux'); // vue rouverte au prochain lancement
   findRefresh();
 }
 
 function renderSearchPanel(p) {
   if (mode !== 'search') return false;
-  if (!CO) { p.innerHTML = '<h2>📍 Où chercher</h2><p class="small muted">Chargement des objets…</p>'; return true; }
+  if (!CO) { p.innerHTML = '<h2>Où chercher</h2><p class="small muted">Chargement des objets…</p>'; return true; }
   const opts = findOptions(), cur = FIND.kinds ? FIND.kinds.join(',') : '';
-  let html = '<h2>📍 Où chercher</h2><p class="small muted">Choisis ce qu’il te manque : la carte entoure des zones de recherche. L’objet est quelque part dans le cercle, pas forcément au milieu.</p>' +
-    '<div class="field"><select id="fKind"><option value="">— Catégorie —</option>' +
+  let html = '<h2>Où chercher</h2><p class="small muted">L’objet est quelque part dans le cercle, pas forcément au milieu.</p>' +
+    '<div class="field"><select id="fKind" class="f" aria-label="Catégorie"><option value="">Choisir une catégorie</option>' +
     opts.map(o => '<option value="' + o.v + '"' + (o.v === cur ? ' selected' : '') + '>' + esc(o.label) + ' (' + o.n + ')</option>').join('') + '</select></div>';
   if (FIND.kinds) {
     const all = CO.items.filter(inKinds), t = findTargets();
     const named = all.filter(i => i.n && i.n.trim());
     if (isCards()) {
       const ser = CO.cards.series, left = ser.map((s, i) => cardsLeft(i)), nMaybe = t.filter(i => i.card && i.card.maybe).length;
-      html += '<div class="field"><select id="fSerie"><option value="">Toutes les séries · il manque ' + left.reduce((a, b) => a + b, 0) + ' cartes</option>' +
+      html += '<div class="field"><select id="fSerie" class="f" aria-label="Série"><option value="">Toutes les séries · il manque ' + left.reduce((a, b) => a + b, 0) + ' cartes</option>' +
         ser.map((s, i) => '<option value="' + i + '"' + (FIND.serie === String(i) ? ' selected' : '') + '>' + esc(s.nom) + ' · ' + (left[i] ? 'manque ' + left[i] : 'complète') + '</option>').join('') + '</select></div>' +
-        '<p class="small muted">Seulement les cartes qui te manquent, d’après ta vidéo du ' + CO.cards.date.split('-').reverse().join('/') + '. Une même carte peut avoir plusieurs zones.' +
-        (nMaybe ? ' En gris : ' + nMaybe + ' à vérifier, tu l’as peut-être déjà.' : '') +
-        ser.filter((s, i) => s.sansLieu.length && (FIND.serie === '' || FIND.serie === String(i))).map(s => ' Sans lieu connu : ' + esc(s.sansLieu.join(', ')) + ' (' + esc(s.nom) + ').').join('') + '</p>';
+        '<button id="fAlbum">Voir ces cartes en images</button>' +
+        '<p class="small muted">Une même carte peut avoir plusieurs zones.' + (nMaybe ? ' En gris : ' + nMaybe + ' à vérifier, tu l’as peut-être déjà.' : '') + '</p>';
     } else html += '<label class="small"><input type="checkbox" id="fSkip"' + (FIND.skipDone ? ' checked' : '') + (FIND.picked ? ' disabled' : '') + '> ignorer ceux situés dans ce que j’ai marqué fait</label>';
     html += '<div class="verdict ' + (t.length ? 'ko' : 'ok') + '">' + (t.length ? t.length + ' zone' + (t.length > 1 ? 's' : '') + ' de recherche' : (isCards() ? 'Aucune carte à chercher ici' : 'Aucune zone : tout est couvert par ce que tu as marqué fait')) + '</div>';
     if (t.length) html += '<div class="flist">' + groupByRegion(t).map(([r, its]) =>
@@ -143,12 +142,13 @@ function renderSearchPanel(p) {
           '<label class="small"><input type="checkbox" data-pick="' + i.id + '"' + (FIND.picked && FIND.picked.has(i.id) ? ' checked' : '') + '> ' + esc(i.n) + (S.found[i.id] > 0 ? ' <span class="muted">(trouvé)</span>' : '') + '</label>').join('') + '</div>' +
         (FIND.picked ? '<button id="fAll" class="ghost">Revenir à tous les objets</button>' : '') + '</details>';
     }
-    const fc = all.filter(i => S.found[i.id] > 0).length;
+    const fc = isCards() ? 0 : all.filter(i => S.found[i.id] > 0).length; // les cartes se remettent depuis l'album
     if (fc) html += '<p class="small muted">' + fc + ' zone' + (fc > 1 ? 's' : '') + ' retirée' + (fc > 1 ? 's' : '') + ' (trouvé). <button id="fReset" class="ghost">Les remettre</button></p>';
   }
   p.innerHTML = html;
-  $('#fKind').onchange = e => { FIND.kinds = e.target.value ? e.target.value.split(',') : null; FIND.picked = null; FIND.q = ''; FIND.serie = ''; renderPanel(); findRefresh(); };
-  const se = $('#fSerie'); if (se) se.onchange = () => { FIND.serie = se.value; FIND.picked = null; FIND.q = ''; renderPanel(); findRefresh(); };
+  $('#fKind').onchange = e => { FIND.kinds = e.target.value ? e.target.value.split(',') : null; FIND.picked = null; FIND.q = ''; FIND.serie = ''; FIND.focus = null; renderPanel(); findRefresh(); };
+  const se = $('#fSerie'); if (se) se.onchange = () => { FIND.serie = se.value; FIND.focus = null; FIND.picked = null; FIND.q = ''; renderPanel(); findRefresh(); };
+  const ab = $('#fAlbum'); if (ab) ab.onclick = () => { AL.serie = FIND.serie; AL.vue = 'todo'; AL.q = ''; $('#alQ').value = ''; albumGrid(); setTab('cartes'); };
   const sk = $('#fSkip'); if (sk) sk.onchange = () => { FIND.skipDone = sk.checked; renderPanel(); findRefresh(); };
   p.querySelectorAll('.fzone').forEach(b => b.onclick = () => {
     const pts = b.dataset.ids.split(' ').map(id => hintCenter(CO.byId.get(id)));
@@ -174,31 +174,41 @@ function groupByRegion(items) {
 function hash(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
 // centre décalé de 20 à 85 m dans une direction stable : l'objet reste dans le cercle sans en être le centre
 function hintCenter(i) { const h = hash(i.id), a = (h % 360) * Math.PI / 180, d = 20 + (h >> 9) % 66; return [i.y + Math.sin(a) * d, i.x + Math.cos(a) * d]; }
+// de loin, un cercle de 220 m ferait 3 pixels : on garde au moins 6 pixels de rayon à l'écran
+const zoneRadius = () => Math.max(ZONE_R, 6 / Math.pow(2, map.getZoom()));
 function findRefresh() {
+  renderLayers();
   if (!findLayer) return;
   findLayer.clearLayers();
   if (mode !== 'search') return;
   for (const i of findTargets()) {
     const c = i.card && i.card.maybe ? '#b9bec9' : '#ffb020';
-    L.circle(hintCenter(i), { radius: ZONE_R, color: c, weight: 2.5, dashArray: '6 5', fillColor: c, fillOpacity: .18 })
+    L.circle(hintCenter(i), { radius: zoneRadius(), color: c, weight: 2, dashArray: zoneRadius() > ZONE_R ? null : '6 5', fillColor: c, fillOpacity: .18 })
       .on('click', e => { L.DomEvent.stop(e); openZone(i, e.latlng); }).addTo(findLayer);
   }
 }
 function openZone(i, ll) {
-  const d = document.createElement('div');
-  d.innerHTML = '<b>' + (i.card ? esc(i.card.label) : 'Zone de recherche') + '</b><div class="small muted">' + esc(i.card ? '🃏 ' + i.card.serie : kindLabel(i.k)) + ' · ' + esc(regionAt(i.x, i.y)) + ' · cercle de ' + ZONE_R * 2 + ' m</div>' +
-    (i.card && i.card.maybe ? '<div class="small">À vérifier : la carte exacte n’est pas connue ici, tu l’as peut-être déjà.</div>' : '') +
-    '<div class="row" style="margin-top:6px;flex-wrap:nowrap"><button class="ok-btn" style="flex:1">Trouvé ✓</button><button class="ex-btn ghost" style="flex:1">Position exacte</button></div>';
-  d.querySelector('.ok-btn').onclick = () => { // une carte trouvée retire aussi ses autres emplacements
-    const t = Date.now(); S.found[i.id] = t;
-    if (i.card && i.card.key) CO.items.forEach(o => { if (o.card && o.card.key === i.card.key) S.found[o.id] = t; });
-    save(); map.closePopup(); findRefresh(); renderPanel(); };
+  const d = document.createElement('div'), sl = i.card ? i.card.slots.filter(c => !cardFound(c)) : [];
+  const several = sl.length > 1; // couleur inconnue : on demande laquelle
+  d.className = 'zpop';
+  d.innerHTML = (sl.length === 1 ? '<img class="zimg" src="' + cardImg(sl[0]) + '" alt="" width="64" height="99">' : '') +
+    '<div class="ztxt"><b>' + (sl.length === 1 ? esc(cardName(sl[0])) : i.card ? esc(i.card.label) : esc(kindLabel(i.k))) + '</b><div class="small muted">' + (i.card ? esc(i.card.serie) + '<br>' : '') + esc(regionAt(i.x, i.y)) + ' · cercle de ' + ZONE_R * 2 + ' m</div>' +
+    (i.card && i.card.maybe ? '<div class="small">À vérifier : la carte exacte n’est pas connue ici, tu l’as peut-être déjà.</div>' : '') + '</div>' +
+    (several ? '<div class="zwhich"><span class="small muted">Laquelle as-tu trouvée ?</span>' + sl.map((c, n) => '<button data-n="' + n + '">' + dot(c.col) + esc(c.col || c.who) + '</button>').join('') + '</div>' : '') +
+    '<div class="zacts">' + (several || (i.card && !sl.length) ? '<button class="ok-btn">Retirer la zone</button>' : '<button class="ok-btn primary">Trouvé</button>') + '<button class="ex-btn ghost">Position exacte</button></div>';
+  d.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { map.closePopup(); markFound(sl[+b.dataset.n], i); });
+  d.querySelector('.ok-btn').onclick = () => {
+    map.closePopup();
+    if (sl.length === 1) { markFound(sl[0]); return; } // retire aussi ses autres emplacements
+    S.found[i.id] = Date.now(); save(); findRefresh(); renderPanel();
+    toast('Zone retirée', 'Annuler', () => { S.found[i.id] = -Date.now(); save(); findRefresh(); renderPanel(); });
+  };
   d.querySelector('.ex-btn').onclick = () => {
     if (!confirm('Révéler la position exacte ? Ça peut gâcher la surprise.')) return;
     map.closePopup();
     L.circleMarker([i.y, i.x], { radius: 8, color: '#fff', weight: 2, fillColor: '#ffb020', fillOpacity: 1 }).bindTooltip(esc(i.n || kindLabel(i.k))).addTo(findLayer);
     map.flyTo([i.y, i.x], 1, { duration: .5 });
   };
-  L.popup({ maxWidth: 260 }).setLatLng(ll).setContent(d).openOn(map);
+  L.popup({ maxWidth: 280, minWidth: 220, autoPanPaddingTopLeft: [10, 90], autoPanPaddingBottomRight: [10, 100] }).setLatLng(ll).setContent(d).openOn(map);
 }
-function collectRefresh() { findRefresh(); }
+function collectRefresh() { findRefresh(); renderAlbum(); }

@@ -3,135 +3,169 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0e1116">
+<meta name="theme-color" content="#14131b">
+<meta name="description" content="Suivi personnel du 100 % de GTA 6 : cartes à collectionner manquantes, zones de recherche et objectifs.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Carte 100 % · suivi de complétion</title>
+<title>Carte 100 % · GTA 6</title>
+<link rel="icon" href="img/icone.svg?v=7" type="image/svg+xml">
+<link rel="preload" href="fonts/barlow-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
-<body>
+<body data-tab="carte">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-carte" viewBox="0 0 24 24"><path d="M3.5 6.2 9 4l6 2.2L20.500 4v13.800L15 20l-6-2.200L3.500 20zM9 4v13.800M15 6.200V20"/></symbol>
+  <symbol id="i-cartes" viewBox="0 0 24 24"><rect x="9" y="3.500" width="11" height="15.500" rx="2"/><path d="M9 6.200 5.200 7.300a1.800 1.800 0 0 0-1.200 2.200l2.700 9.700a1.800 1.800 0 0 0 2.200 1.200l4.600-1.400M12.500 8h4"/></symbol>
+  <symbol id="i-objectifs" viewBox="0 0 24 24"><path d="m3.500 6.500 1.700 1.700L8.300 5M3.500 13l1.700 1.700 3.100-3.200M3.500 19.500h4.300M12 6.500h8.500M12 13h8.500M12 19.500h8.500"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-outils" viewBox="0 0 24 24"><path d="m4 20 1-4.500L15.800 4.700a1.700 1.700 0 0 1 2.400 0l1.100 1.100a1.700 1.700 0 0 1 0 2.400L8.500 19zM13.500 7l3.500 3.500"/></symbol>
+  <symbol id="i-fermer" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12.800 4.500 4.500L19 7.500"/></symbol>
+  <symbol id="i-filtre" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></symbol>
+  <symbol id="i-peindre" viewBox="0 0 24 24"><path d="M9.500 14.500 19 5M7 13.500c-2 0-3 1.500-3 3.200 0 1.300-.6 2-1.500 2.600 3.500 1.200 7.700.4 7.700-2.800 0-1.700-1.300-3-3.200-3z"/></symbol>
+  <symbol id="i-exclure" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-rect" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.500"/></symbol>
+  <symbol id="i-poly" viewBox="0 0 24 24"><path d="m12 3.500 8.500 6.300-3.200 10H6.700l-3.200-10z"/></symbol>
+  <symbol id="i-mesurer" viewBox="0 0 24 24"><path d="m3.500 16 12.500-12.500 4.500 4.500L8 20.500zM7 12.500l2 2M10 9.500l2.500 2.500M13 6.500l2 2"/></symbol>
+</svg>
+
 <div id="app">
-  <div id="mapwrap">
-    <div id="map"></div>
-    <div id="toolbar">
-      <button data-mode="nav" title="Naviguer et sélectionner (N)"><span class="ic">✋</span><span class="lbl"> Naviguer</span></button>
-      <button data-mode="search" title="Où chercher les objets manquants (O)"><span class="ic">📍</span><span class="lbl"> Où chercher</span></button>
-      <button data-mode="paint" title="Peindre les cases faites (P)"><span class="ic">🖌</span><span class="lbl"> Peindre</span></button>
-      <button data-mode="exclude" title="Exclure eau / hors carte (X)"><span class="ic">⛔</span><span class="lbl"> Exclure</span></button>
-      <span class="sep"></span>
-      <button data-mode="rect" title="Zone rectangulaire (R)"><span class="ic">▭</span><span class="lbl"> Rectangle</span></button>
-      <button data-mode="draw" title="Zone polygone (Z)"><span class="ic">⬠</span><span class="lbl"> Polygone</span></button>
-      <select id="zoneType" class="ctx-zone" title="Type de la prochaine zone">
-        <option value="batiment">Bâtiment</option>
-        <option value="quartier">Quartier</option>
-        <option value="ville">Ville</option>
-      </select>
-      <span class="sep"></span>
-      <button data-mode="measure" title="Mesurer / étalonner (M)"><span class="ic">📏</span><span class="lbl"> Mesurer</span></button>
-      <label class="brush ctx-brush" title="Taille du pinceau (B)"><span class="lbl">Pinceau</span>
-        <select id="brush">
-          <option value="0">1 case</option>
-          <option value="1">3×3</option>
-          <option value="2">5×5</option>
-          <option value="4">9×9</option>
-        </select>
-      </label>
-    </div>
-    <div id="hint"></div>
-    <div id="coords"></div>
-    <button id="pill" aria-label="Afficher la progression et les réglages">
-      <span id="pillPct">0 %</span>
-      <span class="pill-bar"><i id="pillBar"></i></span>
-      <span id="pillSync"></span>
-      <span class="pill-up">▲</span>
-    </button>
-  </div>
+  <nav id="tabs" aria-label="Rubriques">
+    <button data-tab="carte"><svg><use href="#i-carte"/></svg><span>Carte</span></button>
+    <button data-tab="cartes"><svg><use href="#i-cartes"/></svg><span>Mes cartes</span></button>
+    <button data-tab="objectifs"><svg><use href="#i-objectifs"/></svg><span>Objectifs</span></button>
+    <button data-tab="plus"><svg><use href="#i-plus"/></svg><span>Réglages</span><i id="tabSync"></i></button>
+  </nav>
 
   <aside id="side">
     <div id="handle" aria-hidden="true"><span></span></div>
-    <header>
-      <div class="row"><h1>Carte 100 %</h1><button id="sheetClose" class="ghost" aria-label="Fermer">✕</button></div>
-      <p class="sub" id="mapName"></p>
-      <p class="sub"><span id="syncBadge" class="badge"></span></p>
-    </header>
 
-    <section id="progress"></section>
-    <section id="panel"></section>
-    <section id="checkSec"></section>
+    <div class="view" data-view="carte">
+      <button id="sheetClose" class="iconbtn" aria-label="Fermer"><svg><use href="#i-fermer"/></svg></button>
+      <section id="panel"></section>
+    </div>
 
-    <section id="zonesSec">
-      <div class="row">
-        <h2>Zones</h2>
-        <label class="small"><input type="checkbox" id="hideDone"> masquer les faits</label>
-      </div>
-      <input type="search" id="filter" placeholder="Rechercher une zone…">
-      <div id="tree"></div>
-    </section>
+    <div class="view" data-view="cartes">
+      <div id="album"><div class="skel-grid"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+    </div>
 
-    <details id="settings">
-      <summary>Réglages</summary>
-      <div class="set">
-        <h3>Carte</h3>
-        <select class="f" id="source">
-          <option value="gtadb">GTA 6 (gtadb.org, échelle 1/1)</option>
-          <option value="image">Mon image</option>
-        </select>
-        <p class="small muted">Chaque carte garde sa propre progression.</p>
-        <div id="gtadbSet">
-          <select class="f" id="mapStyle">
-            <option value="day">Style : carte du jeu</option>
-            <option value="gtadb,1">Style : carte gtadb (noms de rues)</option>
-          </select>
-        </div>
-        <div id="imageSet" hidden>
-          <input type="file" id="imgFile" accept="image/*">
-        </div>
-      </div>
-      <div class="set">
-        <h3>Grille</h3>
-        <p class="small" id="gridInfo"></p>
-        <div class="row">
-          <input type="number" id="cellSize" min="1" step="1">
-          <span id="cellUnit">px</span>
-          <button id="applyCell">Appliquer</button>
-        </div>
-        <label class="small"><input type="checkbox" id="showGrid" checked> afficher la grille</label>
-        <button id="autoWater" class="ghost" style="margin-top:6px">Exclure l'eau automatiquement</button>
-      </div>
-      <div class="set">
-        <h3>Objets du 100 %</h3>
-        <p class="small muted" id="collectInfo"></p>
-      </div>
-      <div class="set">
-        <h3>Lieux gtadb</h3>
-        <label class="small"><input type="checkbox" id="showLieux" checked> afficher les lieux</label>
-        <div id="typeFilters" class="types"></div>
-      </div>
-      <div class="set" id="calibSet">
-        <h3>Échelle</h3>
-        <p class="small" id="calibInfo"></p>
-      </div>
-      <div class="set">
-        <h3>Synchronisation téléphone ↔ ordi</h3>
+    <div class="view" data-view="objectifs">
+      <header><h1>Objectifs</h1></header>
+      <section id="progress"></section>
+      <section id="checkSec"></section>
+    </div>
+
+    <div class="view" data-view="plus">
+      <header>
+        <h1>Réglages</h1>
+        <p class="sub" id="mapName"></p>
+        <p class="sub"><span id="syncBadge" class="badge"></span></p>
+      </header>
+      <section class="set">
+        <h2>Synchronisation téléphone et ordi</h2>
         <div id="syncBox"></div>
-      </div>
-      <div class="set">
-        <h3>Sauvegarde</h3>
+      </section>
+      <section id="zonesSec">
         <div class="row">
-          <button id="export">Exporter (.json)</button>
-          <label class="btn">Importer<input type="file" id="import" accept="application/json" hidden></label>
+          <h2>Mes zones</h2>
+          <label class="small"><input type="checkbox" id="hideDone"> masquer les faites</label>
         </div>
-        <button id="resetAll" class="danger">Tout effacer</button>
-      </div>
-      <p class="small muted">Raccourcis : N naviguer · O où chercher · P peindre · X exclure · R rectangle · Z polygone · M mesurer · B pinceau · Espace maintenu = déplacer · F = fait/à faire sur la zone sélectionnée · Suppr = supprimer · Échap = annuler</p>
-    </details>
+        <input type="search" id="filter" placeholder="Rechercher une zone" aria-label="Rechercher une zone">
+        <div id="tree"></div>
+      </section>
+      <details id="settings">
+        <summary>Carte, grille et lieux</summary>
+        <div class="set">
+          <h3>Carte</h3>
+          <select class="f" id="source" aria-label="Source de la carte">
+            <option value="gtadb">GTA 6 (gtadb.org, échelle 1/1)</option>
+            <option value="image">Mon image</option>
+          </select>
+          <p class="small muted">Chaque carte garde sa propre progression.</p>
+          <div id="gtadbSet">
+            <select class="f" id="mapStyle" aria-label="Style de la carte">
+              <option value="day">Style : carte du jeu</option>
+              <option value="gtadb,1">Style : carte gtadb (noms de rues)</option>
+            </select>
+          </div>
+          <div id="imageSet" hidden>
+            <input type="file" id="imgFile" accept="image/*">
+          </div>
+        </div>
+        <div class="set">
+          <h3>Grille</h3>
+          <p class="small" id="gridInfo"></p>
+          <div class="row">
+            <input type="number" id="cellSize" min="1" step="1" aria-label="Taille des cases">
+            <span id="cellUnit">px</span>
+            <button id="applyCell">Appliquer</button>
+          </div>
+          <label class="small"><input type="checkbox" id="showGrid" checked> afficher la grille</label>
+          <button id="autoWater" class="ghost" style="margin-top:6px">Exclure l'eau automatiquement</button>
+        </div>
+        <div class="set">
+          <h3>Lieux gtadb</h3>
+          <label class="small"><input type="checkbox" id="showLieux" checked> afficher les lieux</label>
+          <div id="typeFilters" class="types"></div>
+        </div>
+        <div class="set" id="calibSet">
+          <h3>Échelle</h3>
+          <p class="small" id="calibInfo"></p>
+        </div>
+        <div class="set">
+          <h3>Objets du 100 %</h3>
+          <p class="small muted" id="collectInfo"></p>
+        </div>
+      </details>
+      <section class="set">
+        <h2>Sauvegarde</h2>
+        <div class="row start">
+          <button id="export">Exporter</button>
+          <label class="btn">Importer<input type="file" id="import" accept="application/json" hidden></label>
+          <button id="resetAll" class="danger">Tout effacer</button>
+        </div>
+      </section>
+      <p class="small muted keys">Raccourcis : N lieux · O où chercher · P peindre · X exclure · R rectangle · Z polygone · M mesurer · B pinceau · Espace maintenu = déplacer · F = fait ou à faire sur la zone sélectionnée · Suppr = supprimer · Échap = annuler</p>
+    </div>
   </aside>
+
+  <main id="mapwrap">
+    <div id="map"></div>
+    <div id="layers" role="group" aria-label="Ce que la carte affiche">
+      <button data-layer="lieux">Lieux</button>
+      <button data-layer="cartes">Cartes à trouver <b id="layCards"></b></button>
+      <button data-layer="objets">Autres</button>
+    </div>
+    <button id="toolsBtn" class="iconbtn" aria-label="Outils" aria-expanded="false" aria-controls="toolbar"><svg><use href="#i-outils"/></svg></button>
+    <div id="toolbar" hidden>
+      <button data-mode="paint"><svg><use href="#i-peindre"/></svg>Peindre l’exploré</button>
+      <button data-mode="exclude"><svg><use href="#i-exclure"/></svg>Exclure des cases</button>
+      <button data-mode="rect"><svg><use href="#i-rect"/></svg>Zone rectangle</button>
+      <button data-mode="draw"><svg><use href="#i-poly"/></svg>Zone polygone</button>
+      <button data-mode="measure"><svg><use href="#i-mesurer"/></svg>Mesurer</button>
+    </div>
+    <div id="toolctx">
+      <b id="toolName"></b>
+      <label class="ctx-brush" title="Taille du pinceau (B)">Pinceau
+        <select id="brush"><option value="0">1 case</option><option value="1">3×3</option><option value="2">5×5</option><option value="4">9×9</option></select>
+      </label>
+      <select id="zoneType" class="ctx-zone" aria-label="Type de la prochaine zone">
+        <option value="batiment">Bâtiment</option><option value="quartier">Quartier</option><option value="ville">Ville</option>
+      </select>
+      <button id="toolEnd" class="primary">Terminer</button>
+    </div>
+    <div id="hint"></div>
+    <div id="findbar"></div>
+    <div id="coords"></div>
+  </main>
 </div>
-<div id="toast"></div>
+<dialog id="cardDlg" aria-label="Carte à collectionner"></dialog>
+<div id="toast" role="status"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="collect.js?v=6"></script>
-<script src="checklist.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="collect.js?v=7"></script>
+<script src="album.js?v=7"></script>
+<script src="checklist.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

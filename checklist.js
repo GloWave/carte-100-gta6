@@ -8,7 +8,7 @@ const ckOpen = new Set();
 
 async function checklistInit() {
   try {
-    CK = await fetch('data/checklist.json?v=6').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    CK = await fetch('data/checklist.json?v=7').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
     S.check = S.check || {}; S.checkTarget = S.checkTarget || {};
     renderProgress();
   } catch (e) { console.warn(e); toast('Checklist indisponible : ' + e.message); }
@@ -17,6 +17,7 @@ async function checklistInit() {
 const ckTarget = it => it.unit === 'bool' ? 1 : (S.checkTarget && S.checkTarget[it.id]) || it.req;
 function ckValue(it) {
   const man = (S.check && S.check[it.id]) || 0;
+  if (it.id === 'cardsets' && SLOTS.length) return Math.max(man, CO.cards.series.filter((s, i) => !cardsLeft(i)).length); // compté d'après l'album
   return it.unit === 'bool' ? (man ? 1 : 0) : man;
 }
 function checklistStats() {
@@ -35,12 +36,10 @@ function renderChecklist() {
     const its = CK.items.filter(i => i.g === g.key); if (!its.length) return '';
     const gd = its.filter(i => ckValue(i) >= ckTarget(i)).length;
     return '<details class="cgroup" data-g="' + g.key + '"' + (ckOpen.has(g.key) ? ' open' : '') + '><summary>' + esc(g.name) +
-      ' <span class="muted">' + gd + ' / ' + its.length + (gd === its.length ? ' ✓' : '') + '</span></summary>' + its.map(ckRow).join('') + '</details>';
+      ' <span class="muted">' + gd + ' / ' + its.length + (gd === its.length ? ' · fait' : '') + '</span></summary>' + its.map(ckRow).join('') + '</details>';
   }).join('');
-  box.innerHTML = '<details id="ckMain"' + (ckOpen.has('_main') ? ' open' : '') + '><summary class="ck-head"><span>📋 Checklist du 100 %</span><span class="muted">' + st.done + ' / ' + st.total + ' · ' + st.pct + ' %</span></summary>' +
-    '<p class="small muted">Mets les compteurs à jour depuis le menu Progression du jeu. Quand il te manque des objets, « 📍 Où chercher » entoure les zones où les chercher. Touche un objectif pour le corriger si ton jeu affiche autre chose.</p>' +
-    rows + '</details>';
-  box.querySelectorAll('details').forEach(d => d.addEventListener('toggle', () => { const k = d.id === 'ckMain' ? '_main' : d.dataset.g; d.open ? ckOpen.add(k) : ckOpen.delete(k); }));
+  box.innerHTML = '<h2>Checklist du 100 % <span class="muted">' + st.done + ' / ' + st.total + '</span></h2><p class="small muted">Recopie les compteurs du menu Progression du jeu. Touche un total pour le corriger si ton jeu affiche autre chose.</p>' + rows;
+  box.querySelectorAll('details').forEach(d => d.addEventListener('toggle', () => { const k = d.dataset.g; d.open ? ckOpen.add(k) : ckOpen.delete(k); }));
   box.querySelectorAll('[data-ck]').forEach(el => {
     const it = CK.items.find(i => i.id === el.dataset.ck);
     const set = v => { S.check[it.id] = Math.max(0, v); save(); renderProgress(); };
@@ -48,7 +47,7 @@ function renderChecklist() {
     const inp = el.querySelector('input[type=number]');
     if (inp) inp.onchange = () => { inp.blur(); set(+inp.value || 0); };
     const cb = el.querySelector('input[type=checkbox]'); if (cb) cb.onchange = () => set(cb.checked ? 1 : 0);
-    const fb = el.querySelector('.ck-find'); if (fb) fb.onclick = () => openFind(it.kinds);
+    const fb = el.querySelector('.ck-find'); if (fb) fb.onclick = () => it.kinds ? openFind(it.kinds) : setTab('cartes');
     const rq = el.querySelector('.ck-req');
     if (rq) rq.onclick = () => {
       const v = prompt('Objectif pour « ' + it.name + ' » (valeur du guide : ' + (it.unit === 'money' ? money(it.req) : it.req) + ') :', ckTarget(it));
@@ -66,9 +65,9 @@ function ckRow(it) {
   else ctl = '<button data-step="-1" aria-label="moins">−</button><input type="number" min="0" inputmode="numeric" value="' + v + '" aria-label="Valeur actuelle"><button data-step="1" aria-label="plus">+</button>';
   const val = it.unit === 'bool' ? '' : (it.unit === 'money' ? money(v) : fr(v)) + ' / <button class="ck-req" title="Modifier l’objectif">' + (it.unit === 'money' ? money(t) : fr(t)) + '</button>' + (it.total && it.unit !== 'money' ? '<span class="muted"> sur ' + it.total + '</span>' : '');
   return '<div class="ck' + (done ? ' done' : '') + '" data-ck="' + it.id + '">' +
-    '<div class="ck-t"><span class="ck-n">' + (done ? '✅ ' : '') + esc(it.name) + '' + '</span><span class="ck-v">' + val + '</span></div>' +
+    '<div class="ck-t"><span class="ck-n">' + esc(it.name) + '</span><span class="ck-v">' + val + '</span></div>' +
     (it.unit === 'bool' ? '' : '<div class="bar ck-bar"><i style="width:' + p + '%"></i></div>') +
     '<div class="ck-c">' + ctl + '</div>' +
-    (it.kinds && !done ? '<button class="ghost ck-find">📍 Où chercher</button>' : '') +
+    ((it.kinds || it.id === 'cardsets') && !done ? '<button class="ck-find">' + (it.kinds ? 'Où chercher' : 'Voir mes cartes') + '</button>' : '') +
     (it.note ? '<div class="small muted">' + esc(it.note) + '</div>' : '') + '</div>';
 }

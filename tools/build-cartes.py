@@ -118,6 +118,10 @@ def norm(s):
     return re.sub(r'[^a-z0-9$&]', '', unicodedata.normalize('NFD', s).lower())
 
 
+def slug(s):
+    return re.sub(r'[^a-z0-9]+', '-', s.lower()).strip('-')
+
+
 def main():
     d = json.loads(zlib.decompress(base64.b64decode(open(os.path.join(D, 'collectibles.dat')).read())))
     kc = next(i for i, k in enumerate(d['kinds']) if k['key'] == 'card')
@@ -183,6 +187,12 @@ def main():
             if not any(v[2] == key or (v[0] == si and not v[2] and v[1] == p) for v in items.values()):
                 none.append(p + (f' ({FR[c]})' if c else ''))
         series[si]['sansLieu'] = none
+        # album : toutes les cartes de la série [nom, couleur, état (1 trouvée, 0 manquante, 2 peut-être trouvée), visuel]
+        # visuels dans img/cartes : <n° de série>-<nom>.webp, et <n° de série>-dos.webp quand la carte n'a pas de visuel
+        series[si]['cartes'] = [[p, FR[c] if c else '', 1 if ok else 2 if p in MAYBE_WHO.get(t, {}) else 0,
+                                 slug(f'{si}/{p}') if os.path.exists(os.path.join(D, '..', 'img', 'cartes', slug(f'{si}/{p}') + '.webp')) else '',
+                                 f'{si}/{p}/{c}' if c else f'{si}/{p}'] for (p, c), ok in sl.items()]
+        if t == 'Delights': series[si]['flou'] = 2                                   # trouvées dont le nom est illisible
     json.dump({'date': '2026-12-25', 'series': series, 'items': items}, open(os.path.join(D, 'cartes.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
     print(f'{len(raw)} lieux : {hidden} cachés (déjà trouvées), {sum(not v[3] for v in items.values())} manquants, {sum(v[3] for v in items.values())} peut-être')
     print('non reconnus :', *unknown, sep='\n  ')
