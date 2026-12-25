@@ -155,7 +155,7 @@ function setStyle(style) {
 }
 
 async function initGtadb() {
-  DATA = await fetch('data/gta6.json?v=5').then(r => r.json());
+  DATA = await fetch('data/gta6.json?v=6').then(r => r.json());
   const [bx0, by0, bx1, by1] = DATA.bounds;
   X0 = bx0; Y0 = by0; W = bx1 - bx0; H = by1 - by0;
   setStyle(S.style);

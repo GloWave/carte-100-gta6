@@ -22,12 +22,12 @@ const ZONE_R = 110;   // rayon d'une zone de recherche, en mètres
 const NEAR_LIEU = 40; // un objet à moins de 40 m d'un lieu validé compte comme couvert
 
 let CO = null, findLayer = null;
-const FIND = { kinds: null, skipDone: true, picked: null, q: '' }; // picked : ids choisis à la main (null = tous)
+const FIND = { kinds: null, skipDone: true, picked: null, q: '', serie: '' }; // picked : ids choisis à la main (null = tous)
 
 /* ---------- chargement du fichier caché ---------- */
 async function collectInit() {
   try {
-    const txt = await fetch('data/collectibles.dat?v=5').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
+    const txt = await fetch('data/collectibles.dat?v=6').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
     const bin = Uint8Array.from(atob(txt.trim()), c => c.charCodeAt(0));
     const json = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
     const d = JSON.parse(json);
@@ -37,12 +37,35 @@ async function collectInit() {
     };
     CO.kindByKey = Object.fromEntries(CO.kinds.map(k => [k.key, k]));
     CO.byId = new Map(CO.items.map(i => [i.id, i]));
+    await loadCards();
     S.found = S.found || {};
     findLayer = L.layerGroup().addTo(map);
     $('#collectInfo').textContent = 'Base « Open GTA 6 Map » du ' + CO.generated.split('-').reverse().join('/') + ' : ' + fr(CO.items.length) +
       ' objets connus, positions cachées. Elle est encore incomplète : un objet peut manquer à la liste.';
     renderPanel();
   } catch (e) { console.warn(e); toast('Objets du 100 % indisponibles : ' + e.message); }
+}
+
+/* cartes à collectionner : data/cartes.json dit lesquelles manquent d'après le menu Collections du jeu.
+   Une carte absente du fichier est déjà trouvée (own) ; maybe = la base ne précise pas la couleur. */
+async function loadCards() {
+  try {
+    CO.cards = await fetch('data/cartes.json?v=6').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    for (const i of CO.items) if (i.k === 'card') {
+      const c = CO.cards.items[i.id];
+      if (!c) { i.own = true; continue; }
+      const s = CO.cards.series[c[0]];
+      i.card = { s: c[0], label: c[1], serie: s ? s.nom : 'Série inconnue', key: c[2], maybe: !!c[3] };
+      i.n = c[1] + ' · ' + i.card.serie;
+    }
+  } catch (e) { console.warn(e); CO.cards = null; }
+}
+const isCards = () => !!(CO.cards && FIND.kinds && FIND.kinds.length === 1 && FIND.kinds[0] === 'card');
+/* cartes restantes d'une série : total du jeu moins celles du menu, moins celles validées depuis sur la carte */
+function cardsLeft(si) {
+  const s = CO.cards.series[si], since = new Set();
+  CO.items.forEach(i => { if (i.card && i.card.s === si && S.found[i.id] > 0) since.add(i.card.key || i.id); });
+  return Math.max(0, s.total - s.trouvees - since.size);
 }
 
 const kindLabel = k => (CO.kindByKey[k] ? CO.kindByKey[k].icon + ' ' : '') + (KIND_FR[k] || (CO.kindByKey[k] || {}).name || k);
@@ -67,23 +90,23 @@ function covered(i) {
 
 /* catégories proposées : celles de la checklist d'abord (avec leurs noms), puis les autres */
 function findOptions() {
-  const n = {}; CO.items.forEach(i => n[i.k] = (n[i.k] || 0) + 1);
+  const n = {}; CO.items.forEach(i => { if (!i.own) n[i.k] = (n[i.k] || 0) + 1; });
   const opts = [], used = new Set();
   if (CK) for (const it of CK.items) if (it.kinds && it.kinds.some(k => n[k])) { opts.push({ v: it.kinds.join(','), label: it.name, n: it.kinds.reduce((s, k) => s + (n[k] || 0), 0) }); it.kinds.forEach(k => used.add(k)); }
   for (const k of CO.kinds) if (n[k.key] && !used.has(k.key)) opts.push({ v: k.key, label: kindLabel(k.key), n: n[k.key] });
   return opts;
 }
-const inKinds = i => FIND.kinds && FIND.kinds.includes(i.k);
+const inKinds = i => FIND.kinds && FIND.kinds.includes(i.k) && !i.own && !(isCards() && FIND.serie !== '' && !(i.card && String(i.card.s) === FIND.serie));
 function findTargets() {
   if (!CO || !FIND.kinds) return [];
-  return CO.items.filter(i => inKinds(i) && !(S.found[i.id] > 0) && (FIND.picked ? FIND.picked.has(i.id) : !(FIND.skipDone && covered(i))));
+  return CO.items.filter(i => inKinds(i) && !(S.found[i.id] > 0) && (FIND.picked ? FIND.picked.has(i.id) : (i.card || !(FIND.skipDone && covered(i)))));
 }
 
 /* ---------- ouverture depuis la checklist ou la barre d'outils ---------- */
 function openFind(kinds) {
-  FIND.kinds = kinds || FIND.kinds; FIND.picked = null; FIND.q = '';
+  FIND.kinds = kinds || FIND.kinds; FIND.picked = null; FIND.q = ''; FIND.serie = '';
   if (mode !== 'search') setMode('search'); else { renderPanel(); findRefresh(); }
-  if (isMobile()) openSheet();
+  if (isMobile()) { openSheet(); setTimeout(() => { const f = $('#fKind'); if (f) side.scrollTop += f.closest('section').getBoundingClientRect().top - side.getBoundingClientRect().top - 24; }, 350); }
 }
 function collectModeChanged(m) { // en mode recherche, les lieux roses masqueraient les cercles
   if (m === 'search') lieuxGroup.remove(); else if (S.showLieux) lieuxGroup.addTo(map);
@@ -100,8 +123,15 @@ function renderSearchPanel(p) {
   if (FIND.kinds) {
     const all = CO.items.filter(inKinds), t = findTargets();
     const named = all.filter(i => i.n && i.n.trim());
-    html += '<label class="small"><input type="checkbox" id="fSkip"' + (FIND.skipDone ? ' checked' : '') + (FIND.picked ? ' disabled' : '') + '> ignorer ceux situés dans ce que j’ai marqué fait</label>' +
-      '<div class="verdict ' + (t.length ? 'ko' : 'ok') + '">' + (t.length ? t.length + ' zone' + (t.length > 1 ? 's' : '') + ' de recherche' : 'Aucune zone : tout est couvert par ce que tu as marqué fait') + '</div>';
+    if (isCards()) {
+      const ser = CO.cards.series, left = ser.map((s, i) => cardsLeft(i)), nMaybe = t.filter(i => i.card && i.card.maybe).length;
+      html += '<div class="field"><select id="fSerie"><option value="">Toutes les séries · il manque ' + left.reduce((a, b) => a + b, 0) + ' cartes</option>' +
+        ser.map((s, i) => '<option value="' + i + '"' + (FIND.serie === String(i) ? ' selected' : '') + '>' + esc(s.nom) + ' · ' + (left[i] ? 'manque ' + left[i] : 'complète') + '</option>').join('') + '</select></div>' +
+        '<p class="small muted">Seulement les cartes qui te manquent, d’après ta vidéo du ' + CO.cards.date.split('-').reverse().join('/') + '. Une même carte peut avoir plusieurs zones.' +
+        (nMaybe ? ' En gris : ' + nMaybe + ' à vérifier, tu l’as peut-être déjà.' : '') +
+        ser.filter((s, i) => s.sansLieu.length && (FIND.serie === '' || FIND.serie === String(i))).map(s => ' Sans lieu connu : ' + esc(s.sansLieu.join(', ')) + ' (' + esc(s.nom) + ').').join('') + '</p>';
+    } else html += '<label class="small"><input type="checkbox" id="fSkip"' + (FIND.skipDone ? ' checked' : '') + (FIND.picked ? ' disabled' : '') + '> ignorer ceux situés dans ce que j’ai marqué fait</label>';
+    html += '<div class="verdict ' + (t.length ? 'ko' : 'ok') + '">' + (t.length ? t.length + ' zone' + (t.length > 1 ? 's' : '') + ' de recherche' : (isCards() ? 'Aucune carte à chercher ici' : 'Aucune zone : tout est couvert par ce que tu as marqué fait')) + '</div>';
     if (t.length) html += '<div class="flist">' + groupByRegion(t).map(([r, its]) =>
       '<button class="fzone" data-ids="' + its.map(i => i.id).join(' ') + '">' + esc(r) + ' <span class="muted">× ' + its.length + '</span></button>').join('') + '</div>';
     if (named.length) {
@@ -117,7 +147,8 @@ function renderSearchPanel(p) {
     if (fc) html += '<p class="small muted">' + fc + ' zone' + (fc > 1 ? 's' : '') + ' retirée' + (fc > 1 ? 's' : '') + ' (trouvé). <button id="fReset" class="ghost">Les remettre</button></p>';
   }
   p.innerHTML = html;
-  $('#fKind').onchange = e => { FIND.kinds = e.target.value ? e.target.value.split(',') : null; FIND.picked = null; FIND.q = ''; renderPanel(); findRefresh(); };
+  $('#fKind').onchange = e => { FIND.kinds = e.target.value ? e.target.value.split(',') : null; FIND.picked = null; FIND.q = ''; FIND.serie = ''; renderPanel(); findRefresh(); };
+  const se = $('#fSerie'); if (se) se.onchange = () => { FIND.serie = se.value; FIND.picked = null; FIND.q = ''; renderPanel(); findRefresh(); };
   const sk = $('#fSkip'); if (sk) sk.onchange = () => { FIND.skipDone = sk.checked; renderPanel(); findRefresh(); };
   p.querySelectorAll('.fzone').forEach(b => b.onclick = () => {
     const pts = b.dataset.ids.split(' ').map(id => hintCenter(CO.byId.get(id)));
@@ -147,15 +178,21 @@ function findRefresh() {
   if (!findLayer) return;
   findLayer.clearLayers();
   if (mode !== 'search') return;
-  for (const i of findTargets())
-    L.circle(hintCenter(i), { radius: ZONE_R, color: '#ffb020', weight: 2.5, dashArray: '6 5', fillColor: '#ffb020', fillOpacity: .18 })
+  for (const i of findTargets()) {
+    const c = i.card && i.card.maybe ? '#b9bec9' : '#ffb020';
+    L.circle(hintCenter(i), { radius: ZONE_R, color: c, weight: 2.5, dashArray: '6 5', fillColor: c, fillOpacity: .18 })
       .on('click', e => { L.DomEvent.stop(e); openZone(i, e.latlng); }).addTo(findLayer);
+  }
 }
 function openZone(i, ll) {
   const d = document.createElement('div');
-  d.innerHTML = '<b>Zone de recherche</b><div class="small muted">' + esc(kindLabel(i.k)) + ' · ' + esc(regionAt(i.x, i.y)) + ' · cercle de ' + ZONE_R * 2 + ' m</div>' +
+  d.innerHTML = '<b>' + (i.card ? esc(i.card.label) : 'Zone de recherche') + '</b><div class="small muted">' + esc(i.card ? '🃏 ' + i.card.serie : kindLabel(i.k)) + ' · ' + esc(regionAt(i.x, i.y)) + ' · cercle de ' + ZONE_R * 2 + ' m</div>' +
+    (i.card && i.card.maybe ? '<div class="small">À vérifier : la carte exacte n’est pas connue ici, tu l’as peut-être déjà.</div>' : '') +
     '<div class="row" style="margin-top:6px;flex-wrap:nowrap"><button class="ok-btn" style="flex:1">Trouvé ✓</button><button class="ex-btn ghost" style="flex:1">Position exacte</button></div>';
-  d.querySelector('.ok-btn').onclick = () => { S.found[i.id] = Date.now(); save(); map.closePopup(); findRefresh(); renderPanel(); };
+  d.querySelector('.ok-btn').onclick = () => { // une carte trouvée retire aussi ses autres emplacements
+    const t = Date.now(); S.found[i.id] = t;
+    if (i.card && i.card.key) CO.items.forEach(o => { if (o.card && o.card.key === i.card.key) S.found[o.id] = t; });
+    save(); map.closePopup(); findRefresh(); renderPanel(); };
   d.querySelector('.ex-btn').onclick = () => {
     if (!confirm('Révéler la position exacte ? Ça peut gâcher la surprise.')) return;
     map.closePopup();

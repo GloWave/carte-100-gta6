@@ -173,4 +173,4 @@ button.primary{display:block;width:100%;margin:10px 0 4px;background:var(--accen
 .flist .fzone{font-size:12px;padding:6px 10px}
 .fnames{max-height:260px;overflow:auto;display:flex;flex-direction:column;gap:2px;margin:6px 0}
 .ck-find{margin-top:6px;font-size:12px;padding:6px 10px}
-#fKind{width:100%;max-width:100%}
+#fKind,#fSerie{width:100%;max-width:100%}

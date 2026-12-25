@@ -14,4 +14,6 @@ Carte et lieux : GTA VI Map Tiles & Landmarks Data (CC BY 4.0) — https://map.g
 
 Objets du 100 % : Open GTA 6 Map (CC BY 4.0) — https://github.com/fbritoferreira/gta6. Le fichier `data/collectibles.dat` (positions converties en mètres, compressées et encodées pour éviter les spoils) est produit par `python3 tools/build-collectibles.py`.
 
-Mise à jour des données : `python3 tools/build-lieux.py` (lieux gtadb, garde la progression) puis `python3 tools/build-collectibles.py` (objets). Monter ensuite le `?v=` dans index.html et dans les trois `fetch` des fichiers `data/`.
+Cartes à collectionner : `data/cartes.json` ne garde que les cartes manquantes. Les cartes trouvées sont décrites dans `tools/build-cartes.py` (relevé du menu Collections du jeu) ; le script vérifie chaque série contre le total affiché par le jeu.
+
+Mise à jour des données : `python3 tools/build-lieux.py` (lieux gtadb, garde la progression) puis `python3 tools/build-collectibles.py` (objets) et `python3 tools/build-cartes.py` (cartes manquantes). Monter ensuite le `?v=` dans index.html et dans les `fetch` des fichiers `data/`.
