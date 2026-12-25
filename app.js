@@ -157,7 +157,7 @@ function setStyle(style) {
 }
 
 async function initGtadb() {
-  DATA = await fetch('data/gta6.json?v=9').then(r => r.json());
+  DATA = await fetch('data/gta6.json?v=10').then(r => r.json());
   const [bx0, by0, bx1, by1] = DATA.bounds;
   X0 = bx0; Y0 = by0; W = bx1 - bx0; H = by1 - by0;
   setStyle(S.style);
@@ -946,7 +946,7 @@ $('#sheetClose').onclick = closeSheet;
 
 /* ---------- clavier ---------- */
 document.addEventListener('keydown', e => {
-  if ($('#cardDlg').open) return;
+  if ($('#cardDlg').open || $('#shotDlg').open) return;
   if (e.target.matches('input, textarea, select')) { if (e.key === 'Escape') e.target.blur(); return; }
   const k = e.key.toLowerCase();
   if (e.key === ' ') {

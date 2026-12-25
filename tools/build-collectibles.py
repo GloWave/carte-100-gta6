@@ -28,9 +28,16 @@ def to_m(x, y):
     return round(32 * x - 16384, 1), round(16384 - 32 * y, 1)
 
 
+def describe(l, fr):
+    d = (fr.get(l['id'], {}).get('d') or l.get('description') or '').strip(' .;') if l.get('description') else ''
+    return '' if d.lower() in l.get('name', '').lower() else d[0].upper() + d[1:] + ('' if d[-1] in '!?)' else '.')
+
+
 def main():
     cats = json.loads(get(RAW + 'data/categories.json'))
     locs = json.loads(get(RAW + 'data/locations.json'))
+    fr = json.loads(get(RAW + 'data/l10n-fr.json')).get('items', {})       # descriptions traduites par la source
+    sha = json.loads(get(f'https://api.github.com/repos/{REPO}/commits/HEAD'))['sha']
     dists = json.loads(get(RAW + 'data/districts.json'))
     tree = json.loads(get(f'https://api.github.com/repos/{REPO}/git/trees/HEAD?recursive=1'))
     shots = {t['path'][len('public/'):] for t in tree.get('tree', []) if t['path'].startswith('public/screenshots/')}
@@ -43,12 +50,12 @@ def main():
             continue
         x, y = to_m(l['x'], l['y'])
         shot = l.get('screenshot') if l.get('screenshot') in shots else ''
-        items.append([l['id'], idx[l['kind']], x, y, l.get('name', ''), l.get('type', ''), l.get('description', ''), shot])
+        items.append([l['id'], idx[l['kind']], x, y, l.get('name', ''), l.get('type', ''), describe(l, fr), shot])
     regions = [{'name': d['name'], 'rings': [[list(to_m(px, py)) for px, py in ring] for ring in d['rings']]} for d in dists]
 
     payload = {
         'source': 'Open GTA 6 Map (CC BY 4.0) — https://github.com/' + REPO,
-        'shotBase': RAW,
+        'shotBase': f'https://raw.githubusercontent.com/{REPO}/{sha}/public/',   # version figée : les photos ne bougent plus
         'generated': time.strftime('%Y-%m-%d'),
         'kinds': [{'key': k['key'], 'name': k['name'], 'icon': k['icon'], 'group': k['group']} for k in kinds],
         'items': items,

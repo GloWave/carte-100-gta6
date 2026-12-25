@@ -10,7 +10,7 @@ Validation des lieux : un toucher sur un lieu (point rose) ou un bâtiment trac�
 
 Checklist du 100 % : tous les objectifs du jeu (histoire, braquages, recel, objets à collectionner, activités, loisirs, collections) avec des compteurs à recopier depuis le menu Progression. Les objectifs présents sur la carte ont un bouton « Où chercher ». Les totaux viennent des guides publiés (data/checklist.json) et chaque objectif est modifiable dans l'app, car les guides ne sont pas tous d'accord.
 
-Mode « Où chercher » : les objets du 100 % (collectibles, activités…) sont chargés mais cachés. Pour une catégorie où il te manque des objets, la carte montre leur emplacement exact. En orange, ce qui manque ; en violet, les cartes à vérifier. Par défaut elle ignore ceux situés dans ce que tu as déjà marqué fait (cases peintes, bâtiments, lieux validés). On peut aussi cocher les objets manquants par nom.
+Mode « Où chercher » : les objets du 100 % (collectibles, activités…) sont chargés mais cachés. Pour une catégorie où il te manque des objets, la carte montre leur emplacement exact. En orange, ce qui manque ; en violet, les cartes à vérifier. Toucher un point ouvre la photo du lieu et l'indice écrit par la communauté (en français, chargés depuis le dépôt Open GTA 6 Map à une version figée). « Rien ici » masque le point sans marquer la carte trouvée (`S.found['vide:<id>']`). Par défaut elle ignore ceux situés dans ce que tu as déjà marqué fait (cases peintes, bâtiments, lieux validés). On peut aussi cocher les objets manquants par nom.
 
 Projet de fan, sans lien avec Rockstar Games.
 

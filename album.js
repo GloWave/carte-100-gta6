@@ -38,8 +38,8 @@ function cardsLeft(si) {
   return open.length - m + Math.min(m, all - (CO.cards.series[si].flou || 0));
 }
 const cardsTotals = () => { const total = SLOTS.length, left = CO.cards.series.reduce((a, s, i) => a + cardsLeft(i), 0); return { total, left, found: total - left }; };
-const cardZones = c => [...c.items, ...c.loose].filter(i => !(S.found[i.id] > 0));
-const cardImg = c => 'img/cartes/' + (c.img || c.si + '-dos') + '.webp?v=9';
+const cardZones = c => [...c.items, ...c.loose].filter(i => !(S.found[i.id] > 0) && !isEmpty(i));
+const cardImg = c => 'img/cartes/' + (c.img || c.si + '-dos') + '.webp?v=10';
 const cardName = c => c.who + (c.col ? ' (' + c.col + ')' : '');
 const dot = col => col ? '<i class="cdot" style="background:' + COUL[col] + '"></i>' : '';
 const ico = n => '<svg aria-hidden="true"><use href="#i-' + n + '"/></svg>';
@@ -77,7 +77,7 @@ function renderAlbum() {
     box.innerHTML = '<header><div class="row"><h1>Mes cartes</h1><span id="alCount" class="count"></span></div><div class="bar"><i id="alBar"></i></div>' +
       '<div class="seg" role="group" aria-label="Cartes affichées"><button id="alTodo" data-vue="todo"></button><button id="alFound" data-vue="found"></button></div></header>' +
       '<div id="alSeries" aria-label="Séries"><button data-s="" class="all"><em>Toutes</em><span>les séries</span></button>' +
-      CO.cards.series.map((s, i) => '<button data-s="' + i + '" title="' + esc(s.nom) + '" aria-label="' + esc(s.nom) + '"><img src="img/cartes/' + i + '-dos.webp?v=9" alt="" width="48" height="74"><span></span></button>').join('') + '</div>' +
+      CO.cards.series.map((s, i) => '<button data-s="' + i + '" title="' + esc(s.nom) + '" aria-label="' + esc(s.nom) + '"><img src="img/cartes/' + i + '-dos.webp?v=10" alt="" width="48" height="74"><span></span></button>').join('') + '</div>' +
       '<div class="alsearch"><input type="search" id="alQ" placeholder="Chercher un nom, une couleur" aria-label="Chercher une carte"></div><div id="alGrid"></div>';
     box.querySelectorAll('[data-vue]').forEach(b => b.onclick = () => { AL.vue = b.dataset.vue; albumGrid(); });
     box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { AL.serie = AL.serie === b.dataset.s ? '' : b.dataset.s; albumGrid(); });
@@ -123,23 +123,29 @@ function albumDrop(c) { // la vignette s'efface sans recharger la grille
 /* ---------- fiche d'une carte ---------- */
 function openCard(c) {
   const d = $('#cardDlg'), f = cardFound(c), z = f ? [] : cardZones(c), sure = z.filter(i => !i.card.maybe).length;
+  const seen = f ? [] : [...c.items, ...c.loose].filter(isEmpty); // visités sans rien trouver
   d.innerHTML = '<button class="iconbtn close" aria-label="Fermer">' + ico('fermer') + '</button>' +
     '<img class="' + (c.img ? '' : 'dos') + '" src="' + cardImg(c) + '" width="240" height="372" alt="' + esc(c.img ? 'Carte ' + c.who : 'Dos des cartes ' + c.serie) + '">' +
     '<div class="txt"><p class="muted">' + esc(c.serie) + '</p><h2>' + esc(c.who) + '</h2>' + (c.col ? '<p class="cl">' + dot(c.col) + 'Couleur : ' + c.col + '</p>' : '') +
     (c.img ? (c.col ? '<p class="small muted">Sur l’image, la couleur peut être celle d’une autre version.</p>' : '') : '<p class="small muted">Pas encore d’image de cette carte : voici le dos de la série.</p>') +
     (f ? '<p class="small">' + (c.own ? 'Déjà trouvée d’après ta vidéo.' : 'Marquée trouvée.') + '</p>' :
       (c.maybe ? '<p class="small">Nom illisible sur ta vidéo : tu l’as peut-être déjà.</p>' : '') +
-      (z.length ? '<p class="small">' + (z.length > 1 ? z.length + ' lieux possibles : ' : 'À chercher ici : ') + groupByRegion(z).map(([r, i]) => esc(r) + (i.length > 1 ? ' × ' + i.length : '')).join(', ') + '.' + (sure ? '' : ' À vérifier : la version exacte n’y est pas connue.') + '</p>' : '<p class="small">Aucun lieu connu pour l’instant.</p>')) +
-    '</div><div class="acts">' +
+      (z.length ? '<p class="small">' + (z.length > 1 ? z.length + ' lieux possibles : ' : 'À chercher ici : ') + groupByRegion(z).map(([r, i]) => esc(r) + (i.length > 1 ? ' × ' + i.length : '')).join(', ') + '.' + (sure ? '' : ' À vérifier : la version exacte n’y est pas connue.') + '</p>' : '<p class="small">' + (seen.length ? 'Rien trouvé aux lieux connus.' : 'Aucun lieu connu pour l’instant.') + '</p>')) +
+    '</div>' + (z.length || seen.length ? '<div class="places">' + z.map((i, n) => '<button data-p="' + n + '">' + (i.shot ? '<img loading="lazy" src="' + esc(shotUrl(i)) + '" alt="" width="96" height="54">' : '') + '<span><b>' + esc(regionAt(i.x, i.y)) + '</b><small>' + esc(i.desc || (i.shot ? 'Voir la photo sur la carte' : 'Ni photo ni indice')) + '</small></span></button>').join('') +
+      (seen.length ? '<button class="again">Remettre ' + (seen.length > 1 ? 'les ' + seen.length + ' lieux visités' : 'le lieu visité') + '</button>' : '') + '</div>' : '') +
+    '<div class="acts">' +
     (f ? (c.own ? '' : '<button class="undo">Remettre à trouver</button>') : '<button class="primary found">Je l’ai trouvée</button>' + (z.length ? '<button class="see">Voir sur la carte</button>' : '')) + '</div>';
   const on = (s, fn) => { const b = d.querySelector(s); if (b) b.onclick = () => { d.close(); fn && fn(); }; };
   on('.close'); on('.found', () => markFound(c)); on('.undo', () => unmark(c)); on('.see', () => focusCard(c));
+  on('.again', () => { seen.forEach(i => { S.found['vide:' + i.id] = -Date.now(); }); save(); afterCards(); openCard(c); });
+  d.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { d.close(); focusCard(c, z[+b.dataset.p]); });
   d.onclick = e => { if (e.target === d) d.close(); };
   d.showModal();
 }
-function focusCard(c) { // la carte n'affiche plus que les zones de cette carte
+function focusCard(c, i) { // la carte n'affiche plus que les zones de cette carte
   FIND.kinds = ['card']; FIND.picked = null; FIND.q = ''; FIND.serie = ''; FIND.focus = c.key;
   setTab('carte'); setMode('search');
+  if (i) { map.setView(findPos(i), 0, { animate: false }); openZone(i, findPos(i)); return; }
   const pts = cardZones(c).map(findPos);
   if (pts.length) map.flyToBounds(L.latLngBounds(pts).pad(.35), { maxZoom: 0, duration: .7 });
 }

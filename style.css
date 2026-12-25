@@ -152,6 +152,14 @@ body:is([data-mode=paint],[data-mode=exclude]) .ctx-brush,body:is([data-mode=rec
 .zpop .zimg{border-radius:6px;flex:none}
 .zpop .ztxt{flex:1;min-width:110px;padding-right:14px}
 .zpop .ztxt b{font:700 19px/1.1 var(--head)}
+.zdesc{width:100%}
+.leaflet-popup:has(.shot) .leaflet-popup-close-button{top:18px;right:18px;border-radius:8px;background:rgba(20,19,27,.75);color:#fff}
+.zdesc:empty{display:none}
+.zdesc p{margin:0}
+.hint{font-size:14px;line-height:1.4}
+.zdesc .hint+.small,#shotDlg .hint+.small{margin-top:4px}
+.shot{width:100%;padding:0;background:var(--panel2);border-radius:10px;overflow:hidden;cursor:zoom-in}
+.shot img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
 .zwhich{width:100%;display:flex;flex-wrap:wrap;gap:6px}
 .zwhich .small{width:100%}
 .zacts{width:100%;display:flex;gap:8px}
@@ -224,6 +232,15 @@ dialog{border:0;padding:20px;background:var(--panel);color:var(--txt);border-rad
 dialog[open]{display:grid;grid-template-columns:200px 1fr;gap:16px 20px;animation:rise .24s cubic-bezier(.2,.8,.2,1)}
 dialog::backdrop{background:rgba(14,12,20,.72)}
 dialog>img{width:100%;height:auto;border-radius:10px;grid-row:span 2}
+#shotDlg[open]{grid-template-columns:1fr;gap:10px;width:min(960px,calc(100vw - 32px))}
+#shotDlg>img{width:100%;max-height:70vh;object-fit:contain;background:var(--bg)}
+#shotDlg p{margin:0}
+#shotDlg .close{top:28px;right:28px;background:rgba(20,19,27,.75);color:var(--txt)}
+.places{grid-column:1/-1;display:grid;gap:6px;max-height:34vh;overflow:auto;overscroll-behavior:contain}
+.places [data-p]{display:flex;gap:12px;align-items:center;padding:6px;text-align:left;background:var(--panel2);border-radius:10px}
+.places img{flex:none;width:96px;height:54px;object-fit:cover;border-radius:6px;background:var(--bg)}
+.places span{min-width:0;display:grid;gap:2px}
+.places small{color:var(--muted);font-size:13px;line-height:1.3;font-weight:400;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 dialog>img.dos{filter:brightness(.8)}
 dialog .close{position:absolute;top:10px;right:10px;background:none;color:var(--muted)}
 dialog h2{font-size:32px;line-height:1;margin:2px 0 8px}

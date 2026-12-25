@@ -108,6 +108,8 @@ COLOR = {'card-vice-city-flamingos-002': 'Pink', 'card-vice-city-narcos-011': 'T
          'card-los-santos-corkers-017': 'Silver', 'card-los-santos-pounders-001': 'Gold', 'card-los-santos-pounders-004': 'Deep Red',
          'card-legends-of-ratface-016': 'Blue', 'card-legends-of-ratface-020': 'Purple', 'card-legends-of-ratface-001': 'Maroon',
          'card-right-wing-013': 'White', 'card-right-wing-024': 'Blue', 'card-right-wing-005': 'White'}
+# carte lisible sur la photo du lieu
+NAME = {'card-los-santos-panic-012': 'Los Santos Panic card: Chibuike Bello (Gold)'}
 # ordre des couleurs du Club de Fútbol déduit et non lu : on garde ces lieux en « peut-être » plutôt que de les cacher
 MAYBE = {'card-vice-city-club-de-futbol-016', 'card-vice-city-club-de-futbol-010', 'card-vice-city-club-de-futbol-013'}
 MAYBE_WHO = {'Delights': {'Amber': 'une de ces cartes est peut-être celle au nom effacé de ta vidéo', 'Crystal': '', 'Kandi': '', 'Perla': '',
@@ -141,8 +143,10 @@ def main():
         series.append({'nom': name, 'total': total, 'trouvees': got})
 
     items, groups, unknown = {}, collections.defaultdict(list), []
+    alea = {i[0] for i in raw if i[6].startswith('Contenu aléatoire')}
     for id_, _, x, y, name, typ, *_r in raw:
         t = MOVE.get(id_, typ[:-5])
+        name = NAME.get(id_, name)
         n = re.sub(r'^.*?card: ', '', name).split(' · ')[0]
         m = re.match(r'(.*?)(?:\s*\(([^)]*)\))?$', n)
         who, col = m[1].strip(), COLOR.get(id_, m[2])
@@ -178,6 +182,8 @@ def main():
             if st == 'found': hidden += 1; continue
             items[id_] = [si, p + (f' ({FR[c]})' if c else ''), f'{si}/{p}/{c}' if c else '', 1 if st == 'maybe' else 0]
 
+    for id_ in alea & set(items): items[id_][3] = 2                                 # boîte au contenu aléatoire : pas la même carte à chaque fois
+
     # cartes manquantes sans aucun lieu connu
     for t, sl in slots.items():
         si = where[t][0]; none = []
@@ -194,11 +200,11 @@ def main():
                                  f'{si}/{p}/{c}' if c else f'{si}/{p}'] for (p, c), ok in sl.items()]
         if t == 'Delights': series[si]['flou'] = 2                                   # trouvées dont le nom est illisible
     json.dump({'date': '2026-12-25', 'series': series, 'items': items}, open(os.path.join(D, 'cartes.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
-    print(f'{len(raw)} lieux : {hidden} cachés (déjà trouvées), {sum(not v[3] for v in items.values())} manquants, {sum(v[3] for v in items.values())} peut-être')
+    print(f'{len(raw)} lieux : {hidden} cachés (déjà trouvées), {sum(not v[3] for v in items.values())} manquants, {sum(v[3] > 0 for v in items.values())} peut-être')
     print('non reconnus :', *unknown, sep='\n  ')
     for si, s in enumerate(series):
         v = [x for x in items.values() if x[0] == si]
-        print(f"{s['nom']:36} {s['trouvees']:2}/{s['total']}  lieux {sum(not x[3] for x in v):3} + {sum(x[3] for x in v)} ?  sans lieu : {', '.join(s['sansLieu'])}")
+        print(f"{s['nom']:36} {s['trouvees']:2}/{s['total']}  lieux {sum(not x[3] for x in v):3} + {sum(x[3] > 0 for x in v)} ?  sans lieu : {', '.join(s['sansLieu'])}")
 
 
 if __name__ == '__main__':
