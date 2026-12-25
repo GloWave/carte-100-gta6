@@ -160,7 +160,7 @@ function setStyle(style) {
 }
 
 async function initGtadb() {
-  DATA = await fetch('data/gta6.json?v=12').then(r => r.json());
+  DATA = await fetch('data/gta6.json?v=13').then(r => r.json());
   const [bx0, by0, bx1, by1] = DATA.bounds;
   X0 = bx0; Y0 = by0; W = bx1 - bx0; H = by1 - by0;
   setStyle(S.style);
@@ -989,3 +989,19 @@ document.addEventListener('keyup', e => {
 setTab('carte');
 setMode('nav');
 (GTADB ? initGtadb() : initImage()).then(() => { renderSyncPanel(); if (SY) syncNow(); }).catch(err => { console.error(err); toast('Erreur de chargement : ' + err.message); });
+
+/* ---------- mise à jour automatique ----------
+   GitHub Pages laisse le navigateur garder l'ancienne page une dizaine de minutes : on compare le numéro ?v= en ligne
+   à celui des scripts chargés. À l'ouverture on recharge aussitôt, ensuite on propose, pour ne rien interrompre. */
+const appVersion = t => +(/app\.js\?v=(\d+)/.exec(t) || [])[1] || 0;
+async function checkUpdate(auto) {
+  try {
+    const mine = appVersion(document.querySelector('script[src*="app.js"]').src);
+    const last = appVersion(await fetch('index.html?t=' + Date.now(), { cache: 'no-store' }).then(r => r.text()));
+    if (last <= mine) return;
+    const go = () => location.replace(location.pathname + '?maj=' + last);
+    if (auto && !location.search.includes('maj=' + last)) go(); else if (!auto) toast('Nouvelle version disponible', 'Mettre à jour', go);
+  } catch (e) { /* hors ligne : on garde la version chargée */ }
+}
+checkUpdate(true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(false); });

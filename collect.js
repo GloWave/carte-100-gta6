@@ -26,7 +26,7 @@ const FIND = { kinds: null, skipDone: true, picked: null, q: '', serie: '', focu
 /* ---------- chargement du fichier caché ---------- */
 async function collectInit() {
   try {
-    const txt = await fetch('data/collectibles.dat?v=12').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
+    const txt = await fetch('data/collectibles.dat?v=13').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
     const bin = Uint8Array.from(atob(txt.trim()), c => c.charCodeAt(0));
     const json = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
     const d = JSON.parse(json);
@@ -52,7 +52,7 @@ async function collectInit() {
    Une carte absente du fichier est déjà trouvée (own) ; maybe = la base ne précise pas la couleur. */
 async function loadCards() {
   try {
-    CO.cards = await fetch('data/cartes.json?v=12').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    CO.cards = await fetch('data/cartes.json?v=13').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
     for (const i of CO.items) if (i.k === 'card') {
       const c = CO.cards.items[i.id];
       if (!c) { i.own = true; continue; }
