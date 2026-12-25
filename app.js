@@ -160,15 +160,16 @@ function setStyle(style) {
 }
 
 async function initGtadb() {
-  DATA = await fetch('data/gta6.json?v=11').then(r => r.json());
+  DATA = await fetch('data/gta6.json?v=12').then(r => r.json());
   const [bx0, by0, bx1, by1] = DATA.bounds;
   X0 = bx0; Y0 = by0; W = bx1 - bx0; H = by1 - by0;
   setStyle(S.style);
-  map.setMaxBounds(L.latLngBounds([by0, bx0], [by1, bx1]).pad(.15));
   computeGrid();
   WATER = await loadWater();
   if (!S.grid.waterApplied) { applyWater(); S.grid.waterApplied = true; save(); }
+  // cadrage d'abord, limites ensuite : l'inverse lance un glissement animé qui décale la carte après coup
   map.fitBounds(L.latLngBounds([by0, bx0], [by1, bx1]), { animate: false });
+  map.setMaxBounds(L.latLngBounds([by0, bx0], [by1, bx1]).pad(.15));
   $('#mapName').textContent = 'GTA 6 · ' + fmtDist(W) + ' × ' + fmtDist(H) + ' · échelle 1/1 (mètres du jeu)';
   buildLieux();
   collectInit();
