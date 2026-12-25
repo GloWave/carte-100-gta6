@@ -40,7 +40,7 @@
     { "id": "drone", "g": "activ", "name": "Contre-la-montre en drone", "req": 42, "total": 42, "kinds": ["drone"] },
     { "id": "races", "g": "activ", "name": "Courses uniques gagnées", "req": 30, "total": 40, "kinds": ["race"] },
     { "id": "racechal", "g": "activ", "name": "Médailles d'or en défi de course", "req": 10, "total": 13 },
-    { "id": "bret", "g": "activ", "name": "Cibles de Bret (chasse)", "req": 15, "total": 15 },
+    { "id": "bret", "g": "activ", "name": "Cibles de Bret (chasse)", "req": 15, "total": 15, "kinds": ["bret"] },
 
     { "id": "hoops", "g": "leisure", "name": "Paniers de basket", "req": 90, "total": 100, "kinds": ["hoop"] },
     { "id": "pool", "g": "leisure", "name": "Adversaires au billard", "req": 5, "total": 7 },

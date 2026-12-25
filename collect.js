@@ -27,7 +27,7 @@ const FIND = { kinds: null, skipDone: true, picked: null, q: '' }; // picked : i
 /* ---------- chargement du fichier caché ---------- */
 async function collectInit() {
   try {
-    const txt = await fetch('data/collectibles.dat?v=4').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
+    const txt = await fetch('data/collectibles.dat?v=5').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
     const bin = Uint8Array.from(atob(txt.trim()), c => c.charCodeAt(0));
     const json = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
     const d = JSON.parse(json);
